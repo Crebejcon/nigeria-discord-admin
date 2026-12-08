@@ -12,7 +12,7 @@
 <section id="app" class="hidden">
 <div class="welcome"><div><p class="eyebrow">CONTROLE DO SERVIDOR</p><h1 id="guildTitle">Selecione o servidor</h1></div><button id="logout" class="secondary">Sair</button></div>
 <div class="panel serverpick"><label>Servidor autorizado<select id="guildSelect"></select></label><button id="refresh" class="secondary">Atualizar dados</button></div>
-<nav><button class="tab active" data-tab="channels">Canais</button><button class="tab" data-tab="roles">Cargos</button><button class="tab" data-tab="announce">Avisos</button><button class="tab" data-tab="members">Membros</button><button class="tab" data-tab="warnings">Moderação</button><button class="tab" data-tab="departments">Departamentos</button><button class="tab" data-tab="sectors">Setores</button><button class="tab" data-tab="applications">Recrutamento</button><button class="tab" data-tab="actions">Escalações</button><button class="tab" data-tab="logs">Logs</button></nav>
+<nav><button class="tab active" data-tab="channels">Canais</button><button class="tab" data-tab="roles">Cargos</button><button class="tab" data-tab="announce">Avisos</button><button class="tab" data-tab="members">Membros</button><button class="tab" data-tab="warnings">Moderação</button><button class="tab" data-tab="departments">Departamentos</button><button class="tab" data-tab="sectors">Setores</button><button class="tab" data-tab="recruitment">Recrutamento</button><button class="tab" data-tab="applications">Registros<button class="tab" data-tab="actions">Escalações</button><button class="tab" data-tab="logs">Logs</button></nav>
 <section id="channels" class="panel tabpage">
 <h2>Organização de canais</h2>
 <div class="formrow"><input id="channelName" placeholder="Nome do canal/categoria"><select id="channelKind"><option value="text">Texto</option><option value="voice">Voz</option><option value="category">Categoria</option></select><button id="createChannel">Criar</button></div>
@@ -28,6 +28,23 @@
 <section id="warnings" class="panel tabpage hidden"><h2>Advertências e ocorrências</h2><div class="formrow"><input id="warningMember" placeholder="ID ou nome do membro"><input id="warningReason" placeholder="Motivo da advertência"><button id="addWarning">Registrar</button></div><div id="warningList" class="items"></div></section>
 <section id="departments" class="panel tabpage hidden"><h2>Departamentos</h2><div class="formrow"><input id="deptName" placeholder="Nome do setor"><input id="deptLeader" placeholder="Responsável/líder"><button id="addDepartment">Adicionar</button></div><div id="departmentList" class="items"></div></section>
 <section id="sectors" class="panel tabpage hidden"><h2>🇳🇬 Painel de seleção de setores</h2><p>Publique a mensagem com imagem, emojis e menu de seleção. Os membros recebem automaticamente o cargo correspondente.</p><label>Canal de publicação<select id="sectorChannel"></select></label><button id="publishSectors">Publicar painel de setores</button><p><small>Também é possível publicar diretamente no Discord com o comando <b>/setorla</b> (somente administradores).</small></p></section>\n<section id="applications" class="panel tabpage hidden"><h2>Recrutamento</h2><div class="formrow"><input id="appName" placeholder="Nome do candidato"><input id="appDiscord" placeholder="Usuário/ID Discord"><select id="appStatus"><option>Pendente</option><option>Aprovado</option><option>Reprovado</option></select><button id="addApplication">Registrar</button></div><div id="applicationList" class="items"></div></section>
+<section id="recruitment" class="panel tabpage hidden">
+<h2>🇳🇬 Central de recrutamento</h2>
+<p>Configure o formulário. O Discord aceita até 5 perguntas por formulário.</p>
+<label>Título do recrutamento<input id="recruitTitle" maxlength="100" placeholder="Recrutamento Nigéria"></label>
+<label>Mensagem de apresentação<textarea id="recruitDescription" rows="3" maxlength="1000"></textarea></label>
+<label>Imagem (URL https)<input id="recruitImage" placeholder="https://..."></label>
+<label>Canal para receber inscrições<select id="recruitChannel"></select></label>
+<label>Cargo entregue quando aprovado<select id="recruitApprovedRole"></select></label>
+<label>Cargos autorizados a analisar (segure Ctrl para escolher vários)<select id="recruitReviewers" multiple size="4"></select></label>
+<label>Critérios internos de aprovação<textarea id="recruitCriteria" rows="3" maxlength="1000" placeholder="Critérios para orientar a equipe"></textarea></label>
+<h3>Perguntas do formulário</h3>
+<div id="recruitQuestions"></div>
+<div class="formrow"><button id="addRecruitQuestion" class="secondary" type="button">+ Adicionar pergunta</button><button id="saveRecruitment" type="button">Salvar configuração</button></div>
+<label>Canal onde publicar a mensagem<select id="recruitPublishChannel"></select></label>
+<button id="publishRecruitment" type="button">📨 Publicar recrutamento no Discord</button>
+<p><small>O candidato responde por formulário privado. As inscrições chegam ao canal escolhido, com botões de aprovação e reprovação.</small></p>
+</section>
 <section id="actions" class="panel tabpage hidden"><h2>Escalação de ações</h2><div class="formrow"><input id="actionName" placeholder="Nome da escalação"><input id="actionDate" placeholder="Data e horário"><input id="actionSlots" placeholder="Vagas totais"><input id="actionEquip" placeholder="Requisitos"><input id="actionRoles" placeholder="Funções (Frente, Piloto...)"><input id="actionConfirmed" placeholder="Confirmados"><input id="actionReserves" placeholder="Reservas"><button id="addAction">Criar</button></div><div id="actionList" class="items"></div></section>
 <section id="logs" class="panel tabpage hidden"><h2>Histórico de atividades</h2><div id="logList" class="items"></div></section>
 <p id="status" role="status"></p>
