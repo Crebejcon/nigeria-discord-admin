@@ -68,6 +68,52 @@ document.body.addEventListener("click",async e=>{const id=e.target.dataset.remov
 $("memberSearch").addEventListener("input",e=>{const q=e.target.value.toLowerCase();document.querySelectorAll("#memberList .item").forEach(el=>el.classList.toggle("hidden",!el.textContent.toLowerCase().includes(q)))});
 async function loadMembers(){const data=await api(`/api/${guildId}/members`);$("memberList").innerHTML=data.map(m=>`<div class="item"><div><b>${escapeHtml(m.displayName)}</b><br><small>@${escapeHtml(m.username)} • ${m.id}${m.bot?" • Bot":""}</small></div></div>`).join("");}
 const oldLoad=load;
-load=async function(){await oldLoad();for(const k of dataAreas)await loadArea(k);try{await loadMembers()}catch(e){status(e.message)}};
+load=async function(){await oldLoad();for(const k of dataAreas)await loadArea(k);try{await loadMembers();await loadRecruitmentConfig()}catch(e){status(e.message)}};
 
 $("publishSectors").onclick=async()=>{try{const result=await api(`/api/${guildId}/sectors/publish`,{method:"POST",body:JSON.stringify({channelId:$("sectorChannel").value})});status(`Painel de setores publicado em #${result.channel}.`)}catch(e){status(e.message)}};
+
+function questionRow(q={label:"",style:"short",required:true},i=0){
+ const el=document.createElement("div");el.className="panel";
+ el.innerHTML='<div class="formrow"><input class="rq-label" maxlength="100" placeholder="Pergunta '+(i+1)+'" value="'+escapeHtml(q.label||"")+'"><select class="rq-style"><option value="short">Resposta curta</option><option value="paragraph">Resposta longa</option></select><label><input class="rq-required" type="checkbox" style="width:auto" '+(q.required===false?"":"checked")+'> Obrigatória</label><button class="danger rq-remove" type="button">Remover</button></div>';
+ el.querySelector(".rq-style").value=q.style||"short";
+ el.querySelector(".rq-remove").onclick=()=>el.remove();
+ return el;
+}
+function currentQuestions(){
+ return [...document.querySelectorAll("#recruitQuestions .panel")].map(el=>({label:el.querySelector(".rq-label").value.trim(),style:el.querySelector(".rq-style").value,required:el.querySelector(".rq-required").checked})).filter(q=>q.label);
+}
+async function loadRecruitmentConfig(){
+ if(!$("recruitChannel"))return;
+ const textChannels=channels.filter(c=>c.type===0||c.type===5);
+ const opts=textChannels.map(c=>'<option value="'+c.id+'">#'+escapeHtml(c.name)+'</option>').join("");
+ $("recruitChannel").innerHTML=opts;$("recruitPublishChannel").innerHTML=opts;
+ $("recruitApprovedRole").innerHTML='<option value="">Não entregar cargo automaticamente</option>'+roles.map(r=>'<option value="'+r.id+'">'+escapeHtml(r.name)+'</option>').join("");
+ $("recruitReviewers").innerHTML=roles.map(r=>'<option value="'+r.id+'">'+escapeHtml(r.name)+'</option>').join("");
+ try{
+  const c=await api('/api/'+guildId+'/recruitment/config');
+  $("recruitTitle").value=c.title||"Recrutamento Nigéria";$("recruitDescription").value=c.description||"";$("recruitImage").value=c.image||"";$("recruitCriteria").value=c.approvalCriteria||"";
+  if(c.reviewChannelId)$("recruitChannel").value=c.reviewChannelId;
+  if(c.approvedRoleId)$("recruitApprovedRole").value=c.approvedRoleId;
+  [...$("recruitReviewers").options].forEach(o=>o.selected=(c.reviewerRoleIds||[]).includes(o.value));
+  $("recruitQuestions").innerHTML="";
+  (c.questions||[]).forEach((q,i)=>$("recruitQuestions").appendChild(questionRow(q,i)));
+ }catch(e){status("Não foi possível carregar recrutamento: "+e.message)}
+}
+$("addRecruitQuestion").onclick=()=>{
+ const count=$("recruitQuestions").children.length;
+ if(count>=5){status("O Discord permite até 5 perguntas por formulário.");return}
+ $("recruitQuestions").appendChild(questionRow({},count));
+};
+$("saveRecruitment").onclick=async()=>{
+ try{
+  const payload={title:$("recruitTitle").value,description:$("recruitDescription").value,image:$("recruitImage").value,reviewChannelId:$("recruitChannel").value,approvedRoleId:$("recruitApprovedRole").value,reviewerRoleIds:[...$("recruitReviewers").selectedOptions].map(o=>o.value),approvalCriteria:$("recruitCriteria").value,questions:currentQuestions()};
+  const result=await api('/api/'+guildId+'/recruitment/config',{method:"PUT",body:JSON.stringify(payload)});
+  status("Configuração de recrutamento salva.");
+ }catch(e){status(e.message)}
+};
+$("publishRecruitment").onclick=async()=>{
+ try{
+  await api('/api/'+guildId+'/recruitment/publish',{method:"POST",body:JSON.stringify({channelId:$("recruitPublishChannel").value})});
+  status("Mensagem de recrutamento publicada no Discord.");
+ }catch(e){status(e.message)}
+};
