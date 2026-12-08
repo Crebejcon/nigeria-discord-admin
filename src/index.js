@@ -275,7 +275,7 @@ async function publishSectorPanel(guild, channelId) {
   const channel = await guild.channels.fetch(channelId);
   if (!channel || !channel.isTextBased() || !channel.send) throw new Error("Escolha um canal de texto válido.");
   const botMember = guild.members.me;
-  if (!botMember.permissionsIn(channel).has(["ViewChannel", "SendMessages", "EmbedLinks", "AttachFiles"])) throw new Error("O bot precisa de Ver canal, Enviar mensagens e Incorporar links nesse canal.");
+  if (!botMember.permissionsIn(channel).has(["ViewChannel", "SendMessages", "EmbedLinks"])) throw new Error("O bot precisa de Ver canal, Enviar mensagens e Incorporar links nesse canal.");
   const config = await getSectorConfig(guild);
   const message = await channel.send(sectorPanelPayload(config));
   return { channel: channel.name, messageId: message.id };
