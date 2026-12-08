@@ -510,6 +510,17 @@ client.on("interactionCreate", async interaction => {
     }
   }
   if (interaction.isStringSelectMenu() && interaction.customId === "nigeria:sector" && interaction.values[0] === "equipe_bala") {
+    const ModalBuilder = require("discord.js").ModalBuilder;
+    const TextInputBuilder = require("discord.js").TextInputBuilder;
+    const modal = new ModalBuilder().setCustomId("nigeria:equipe-bala:apply").setTitle("Candidatura • Equipe Bala");
+    modal.addComponents(
+      new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("pvp_experience").setLabel("Informe sua experiência em PvP/P1").setStyle(2).setRequired(true).setMaxLength(1000)),
+      new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("pvp_availability").setLabel("Qual sua disponibilidade?").setStyle(2).setRequired(true).setMaxLength(1000)),
+      new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("pvp_reason").setLabel("Por que deseja entrar na equipe de PvP?").setStyle(2).setRequired(true).setMaxLength(1000))
+    );
+    return interaction.showModal(modal);
+  }
+  if (interaction.isModalSubmit() && interaction.customId === "nigeria:equipe-bala:apply") {
     await interaction.deferReply({ ephemeral: true });
     try {
       const guild = interaction.guild;
@@ -525,13 +536,18 @@ client.on("interactionCreate", async interaction => {
         ...guild.roles.cache.filter(role => role.id !== guild.roles.everyone.id && (role.permissions.has(PermissionFlagsBits.Administrator) || role.permissions.has(PermissionFlagsBits.ManageChannels))).map(role => ({ id: role.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] })),
         { id: client.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.AttachFiles, PermissionFlagsBits.ManageChannels] }
       ];
-      const ticket = await guild.channels.create({ name: "equipe-bala-" + safeName, type: ChannelType.GuildText, parent: interaction.channel.parentId || undefined, topic: "nigeria:equipe-bala:" + interaction.user.id, permissionOverwrites: overwrites, reason: "Candidatura para a equipe PvP e P1" });
-      const embed = new EmbedBuilder().setColor(0xc7a64b).setTitle("🎯 CANDIDATURA — EQUIPE BALA").setDescription("Olá, " + member.toString() + "! Seu interesse em fazer parte da **Equipe Bala (PvP e P1)** foi registrado.\n\nUse este canal para conversar com a liderança e apresentar sua candidatura. Informe sua experiência em PvP/P1, disponibilidade e por que deseja entrar na equipe.\n\n**Atenção:** aguarde a avaliação da liderança antes de considerar sua entrada confirmada.").setImage("attachment://equipe-bala.gif").setFooter({ text: "NIGÉRIA • RECRUTAMENTO DA EQUIPE BALA" });
+      const ticket = await guild.channels.create({ name: "equipe-bala-" + safeName, type: ChannelType.GuildText, parent: interaction.channel?.parentId || undefined, topic: "nigeria:equipe-bala:" + interaction.user.id, permissionOverwrites: overwrites, reason: "Candidatura para a equipe PvP e P1" });
+      const answers = [
+        { name: "Informe sua experiência em PvP/P1", value: interaction.fields.getTextInputValue("pvp_experience").slice(0, 1024) },
+        { name: "Disponibilidade", value: interaction.fields.getTextInputValue("pvp_availability").slice(0, 1024) },
+        { name: "Por que deseja entrar na equipe de PvP?", value: interaction.fields.getTextInputValue("pvp_reason").slice(0, 1024) }
+      ];
+      const embed = new EmbedBuilder().setColor(0xc7a64b).setTitle("🎯 CANDIDATURA — EQUIPE BALA").setDescription("Olá, " + member.toString() + "! Sua candidatura para a equipe **PvP e P1** foi recebida.").addFields(answers).setImage("attachment://equipe-bala.gif").setFooter({ text: "NIGÉRIA • RECRUTAMENTO DA EQUIPE BALA" });
       const closeRow = new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("nigeria:equipe-bala:close").setStyle(ButtonStyle.Danger).setLabel("Fechar candidatura"));
       await ticket.send({ content: member.toString(), embeds: [embed], components: [closeRow], files: [{ attachment: gifPath, name: "equipe-bala.gif" }], allowedMentions: { users: [member.id] } });
-      await audit(guild, member.user.username + " abriu candidatura para Equipe Bala (PvP/P1)");
-      return interaction.editReply({ content: "✅ Sua candidatura foi aberta: " + ticket.toString() });
-    } catch (e) { return interaction.editReply({ content: "❌ Não consegui abrir sua candidatura: " + e.message }); }
+      await audit(guild, member.user.username + " enviou candidatura para Equipe Bala (PvP/P1)");
+      return interaction.editReply({ content: "✅ Sua candidatura foi enviada! A equipe responsável vai analisar suas respostas: " + ticket.toString() });
+    } catch (e) { return interaction.editReply({ content: "❌ Não consegui enviar sua candidatura: " + e.message }); }
   }
   if (interaction.isButton() && interaction.customId === "nigeria:equipe-bala:close") {
     if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageChannels)) return interaction.reply({ content: "Somente a equipe responsável pode fechar esta candidatura.", ephemeral: true });
