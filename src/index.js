@@ -282,7 +282,61 @@ app.post("/api/:guildId/sectors/publish", requireLogin, requireGuildAdmin, async
   } catch (e) { res.status(400).json({ error: e.message }); }
 });
 
+
+async function canReviewRecruitment(interaction, config) {
+  if (interaction.memberPermissions?.has(PermissionFlagsBits.Administrator) || interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) return true;
+  return (config.reviewerRoleIds||[]).some(id=>interaction.member?.roles?.cache?.has(id));
+}
+
 client.on("interactionCreate", async interaction => {
+
+  if (interaction.isButton() && interaction.customId === "nigeria:recruitment:apply") {
+    const c=await getRecruitmentConfig(interaction.guild);
+    const modal=new (require("discord.js").ModalBuilder)().setCustomId("nigeria:recruitment:submit").setTitle(c.title.slice(0,45));
+    const rows=c.questions.slice(0,5).map((q,i)=>new ActionRowBuilder().addComponents(new (require("discord.js").TextInputBuilder)().setCustomId("q"+i).setLabel(q.label.slice(0,45)).setStyle(q.style==="paragraph"?2:1).setRequired(q.required!==false).setMaxLength(1000)));
+    modal.addComponents(...rows);
+    return interaction.showModal(modal);
+  }
+  if (interaction.isModalSubmit() && interaction.customId === "nigeria:recruitment:submit") {
+    await interaction.deferReply({ephemeral:true});
+    try {
+      const c=await getRecruitmentConfig(interaction.guild);
+      const answers=c.questions.slice(0,5).map((q,i)=>({question:q.label,answer:interaction.fields.getTextInputValue("q"+i)}));
+      const record=await store.addRecord(interaction.guild,"applications",{type:"recruitment_submission",candidate:interaction.user.username,discord:interaction.user.id,status:"Pendente",answers});
+      const ch=await interaction.guild.channels.fetch(c.reviewChannelId);
+      const embed=new EmbedBuilder().setColor(0xc7a64b).setTitle("📨 Nova inscrição — Nigéria").setDescription("Candidato: <@"+interaction.user.id+">\nStatus: **Pendente**").addFields(answers.map(a=>({name:a.question,value:a.answer.slice(0,1024)}))).setFooter({text:"ID: "+record.id});
+      const row=new ActionRowBuilder().addComponents(
+        {type:2,style:3,label:"Aprovar",custom_id:"nigeria:recruitment:approve:"+record.id},
+        {type:2,style:4,label:"Reprovar",custom_id:"nigeria:recruitment:reject:"+record.id}
+      );
+      await ch.send({embeds:[embed],components:[row],allowedMentions:{users:[]}});
+      return interaction.editReply("✅ Inscrição enviada! A equipe responsável irá analisar suas respostas.");
+    } catch(e) { return interaction.editReply("❌ Não foi possível enviar sua inscrição: "+e.message); }
+  }
+  if (interaction.isButton() && interaction.customId.startsWith("nigeria:recruitment:")) {
+    const parts=interaction.customId.split(":");
+    if (parts[2]==="apply") return;
+    const action=parts[2], id=parts.slice(3).join(":");
+    const c=await getRecruitmentConfig(interaction.guild);
+    if (!await canReviewRecruitment(interaction,c)) return interaction.reply({content:"⛔ Você não tem permissão para analisar inscrições.",ephemeral:true});
+    await interaction.deferReply({ephemeral:true});
+    try {
+      const rows=await store.allRecords(interaction.guild,"applications");
+      const rec=rows.find(x=>x.id===id && x.type==="recruitment_submission");
+      if(!rec) throw new Error("Inscrição não encontrada.");
+      if(rec.status!=="Pendente") throw new Error("Esta inscrição já foi analisada.");
+      if(action==="approve" && c.approvedRoleId) {
+        const member=await interaction.guild.members.fetch(rec.discord);
+        const role=await interaction.guild.roles.fetch(c.approvedRoleId);
+        if(!role?.editable) throw new Error("Cargo de aprovado não está abaixo do cargo do bot.");
+        await member.roles.add(role,"Inscrição aprovada pela equipe de recrutamento");
+      }
+      await store.addRecord(interaction.guild,"applications",{type:"recruitment_decision",submissionId:id,status:action==="approve"?"Aprovado":"Reprovado",reviewer:interaction.user.id});
+      await interaction.message.edit({components:[]});
+      return interaction.editReply(action==="approve"?"✅ Inscrição aprovada.":"Inscrição reprovada.");
+    } catch(e) { return interaction.editReply("❌ "+e.message); }
+  }
+
   if (interaction.isChatInputCommand() && interaction.commandName === "setorla") {
     if (!interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
       return interaction.reply({ content: "⛔ Este comando é exclusivo para administradores.", ephemeral: true });
@@ -316,6 +370,44 @@ client.on("interactionCreate", async interaction => {
       await interaction.editReply(`❌ ${e.message}`);
     }
   }
+});
+
+
+const MAX_RECRUITMENT_QUESTIONS = 5;
+async function getRecruitmentConfig(guild) {
+  const rows = await store.allRecords(guild, "applications");
+  const saved = rows.find(x => x.type === "recruitment_config");
+  return saved?.config || { title:"Recrutamento Nigéria", description:"Responda às perguntas para se candidatar.", image:"", reviewChannelId:"", approvedRoleId:"", reviewerRoleIds:[], questions:[], approvalCriteria:"" };
+}
+app.get("/api/:guildId/recruitment/config", requireLogin, requireGuildAdmin, async (req,res) => {
+  try { res.json(await getRecruitmentConfig(req.guild)); } catch(e) { res.status(500).json({error:e.message}); }
+});
+app.put("/api/:guildId/recruitment/config", requireLogin, requireGuildAdmin, async (req,res) => {
+  try {
+    const c=req.body||{};
+    if (!checkText(c.title,100) || !checkText(c.description,1000)) return res.status(400).json({error:"Informe título e descrição."});
+    if (!Array.isArray(c.questions) || c.questions.length<1 || c.questions.length>MAX_RECRUITMENT_QUESTIONS) return res.status(400).json({error:"Configure de 1 a 5 perguntas (limite do formulário do Discord)."});
+    if (c.questions.some(q=>!checkText(q.label,100) || !["short","paragraph"].includes(q.style))) return res.status(400).json({error:"Revise as perguntas e os tipos de resposta."});
+    const channel=await req.guild.channels.fetch(c.reviewChannelId).catch(()=>null);
+    if (!channel || !channel.isTextBased()) return res.status(400).json({error:"Selecione um canal de recebimento válido."});
+    if (c.approvedRoleId && !await req.guild.roles.fetch(c.approvedRoleId).catch(()=>null)) return res.status(400).json({error:"Cargo de aprovado inválido."});
+    const reviewerRoleIds=Array.isArray(c.reviewerRoleIds)?c.reviewerRoleIds.filter(id=>req.guild.roles.cache.has(id)).slice(0,10):[];
+    const config={title:c.title.trim(),description:c.description.trim(),image:typeof c.image==="string" && /^https:\/\//i.test(c.image)?c.image:"",reviewChannelId:c.reviewChannelId,approvedRoleId:c.approvedRoleId||"",reviewerRoleIds,approvalCriteria:typeof c.approvalCriteria==="string"?c.approvalCriteria.slice(0,1000):"",questions:c.questions.map((q,i)=>({label:q.label.trim(),style:q.style,required:q.required!==false,order:i}))};
+    await store.addRecord(req.guild,"applications",{type:"recruitment_config",config});
+    res.json({ok:true,config});
+  } catch(e) { res.status(400).json({error:e.message}); }
+});
+app.post("/api/:guildId/recruitment/publish", requireLogin, requireGuildAdmin, async (req,res) => {
+  try {
+    const c=await getRecruitmentConfig(req.guild);
+    if (!c.questions?.length) return res.status(400).json({error:"Configure e salve as perguntas antes de publicar."});
+    const embed=new EmbedBuilder().setColor(0x168447).setTitle("🇳🇬 "+c.title).setDescription(c.description).setFooter({text:"NIGÉRIA • CENTRAL DE RECRUTAMENTO"});
+    if(c.image) embed.setImage(c.image);
+    const row=new ActionRowBuilder().addComponents({type:2,style:1,label:"📝 Iniciar inscrição",custom_id:"nigeria:recruitment:apply"});
+    const msg=await req.guild.channels.fetch(req.body.channelId).then(ch=>ch.send({embeds:[embed],components:[row]}));
+    await audit(req.guild,"Central de recrutamento publicada");
+    res.json({ok:true,messageId:msg.id});
+  } catch(e) { res.status(400).json({error:e.message}); }
 });
 
 app.get("/health", (_req, res) => res.json({ ok: true }));
