@@ -43,14 +43,27 @@ function requireLogin(req, res, next) {
 }
 async function discordFetch(path, token) {
   const r = await fetch(`${API}${path}`, { headers: { Authorization: `Bearer ${token}` } });
-  if (!r.ok) throw new Error(`Discord OAuth respondeu ${r.status}`);
+  if (!r.ok) {
+    const error = new Error(`Discord API respondeu ${r.status}`);
+    error.status = r.status;
+    error.retryAfter = Number(r.headers.get("retry-after") || 0);
+    throw error;
+  }
   return r.json();
+}
+// Cache por sessão para evitar consultar /users/@me/guilds em cada carregamento e validação.
+async function getUserGuilds(req) {
+  const cached = req.session.guildsCache;
+  if (cached && cached.expiresAt > Date.now() && Array.isArray(cached.guilds)) return cached.guilds;
+  const guilds = await discordFetch("/users/@me/guilds", req.session.accessToken);
+  req.session.guildsCache = { guilds, expiresAt: Date.now() + 5 * 60 * 1000 };
+  return guilds;
 }
 async function requireGuildAdmin(req, res, next) {
   try {
     const guildId = req.params.guildId || req.body.guildId;
     if (!guildId || !req.session.user) return res.status(400).json({ error: "Servidor inválido." });
-    const guilds = await discordFetch("/users/@me/guilds", req.session.accessToken);
+    const guilds = await getUserGuilds(req);
     const g = guilds.find(x => x.id === guildId);
     const admin = g && ((BigInt(g.permissions) & BigInt(PermissionFlagsBits.Administrator)) !== 0n ||
       (BigInt(g.permissions) & BigInt(PermissionFlagsBits.ManageGuild)) !== 0n);
@@ -59,7 +72,7 @@ async function requireGuildAdmin(req, res, next) {
     if (!botGuild) return res.status(404).json({ error: "O bot ainda não está nesse servidor." });
     req.guild = botGuild;
     next();
-  } catch (e) { res.status(500).json({ error: e.message }); }
+  } catch (e) { res.status(e.status || 500).json({ error: e.status === 429 ? "O Discord limitou temporariamente as consultas. Aguarde e tente novamente." : e.message }); }
 }
 async function audit(guild, text) {
   const id = process.env.LOG_CHANNEL_ID;
@@ -127,7 +140,9 @@ app.get("/api/me", (req, res) => res.json({ user: req.session.user || null }));
 
 app.get("/api/guilds", requireLogin, async (req, res) => {
   try {
-    const userGuilds = await discordFetch("/users/@me/guilds", req.session.accessToken);
+    const cached = req.session.panelGuildsCache;
+    if (cached && cached.expiresAt > Date.now() && Array.isArray(cached.guilds)) return res.json(cached.guilds);
+    const userGuilds = await getUserGuilds(req);
     const list = [];
     for (const g of userGuilds) {
       const perms = BigInt(g.permissions);
@@ -137,8 +152,16 @@ app.get("/api/guilds", requireLogin, async (req, res) => {
       const botGuild = await client.guilds.fetch(g.id).catch(() => null);
       if (botGuild) list.push({ id: g.id, name: g.name, icon: g.icon });
     }
+    req.session.panelGuildsCache = { guilds: list, expiresAt: Date.now() + 5 * 60 * 1000 };
+    res.set("Cache-Control", "private, max-age=60");
     res.json(list);
-  } catch (e) { res.status(500).json({ error: e.message }); }
+  } catch (e) {
+    if (e.status === 429) {
+      if (e.retryAfter > 0) res.set("Retry-After", String(Math.ceil(e.retryAfter)));
+      return res.status(429).json({ error: "O Discord limitou temporariamente a consulta de servidores. Aguarde antes de tentar novamente." });
+    }
+    res.status(e.status || 500).json({ error: e.message });
+  }
 });
 app.get("/api/:guildId/overview", requireLogin, requireGuildAdmin, async (req, res) => {
   const g = req.guild;
