@@ -381,6 +381,7 @@ function recruitmentModal(config, token, step) {
   return modal;
 }
 client.on("interactionCreate", async interaction => {
+  try {
 
   if (interaction.isButton() && interaction.customId === "nigeria:recruitment:apply") {
     const c = await getRecruitmentConfig(interaction.guild);
@@ -597,6 +598,15 @@ client.on("interactionCreate", async interaction => {
       await audit(guild, `<@${member.id}> selecionou o setor ${selected.name}`);
     } catch (e) {
       await interaction.editReply(withFlag(`❌ ${e.message}`));
+    }
+  }
+  } catch (error) {
+    console.error("[interactionCreate] Falha ao processar interação:", interaction.customId || interaction.commandName || interaction.type, error);
+    const message = "❌ Ocorreu um erro ao processar esta ação. Tente novamente; a equipe técnica foi avisada.";
+    if (interaction.deferred || interaction.replied) {
+      await interaction.followUp({ content: message, ephemeral: true }).catch(() => {});
+    } else {
+      await interaction.reply({ content: message, ephemeral: true }).catch(() => {});
     }
   }
 });
