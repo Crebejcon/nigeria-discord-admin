@@ -24,6 +24,7 @@ async function load(){
   $("roleList").innerHTML=roles.map(r=>`<div class="item"><div><b>${escapeHtml(r.name)}</b><br><small>${r.managed?"Cargo gerenciado pelo Discord":`Posição ${r.position}`}</small></div><div class="actions"><button data-rename-role="${r.id}" ${r.managed?"disabled":""}>Renomear</button><button class="danger" data-delete-role="${r.id}" ${r.managed?"disabled":""}>Excluir</button></div></div>`).join("");
   $("announceChannel").innerHTML=channels.filter(c=>c.type===0||c.type===5).map(c=>`<option value="${c.id}">#${escapeHtml(c.name)}</option>`).join("");
   $("sectorChannel").innerHTML=channels.filter(c=>c.type===0||c.type===5).map(c=>`<option value="${c.id}">#${escapeHtml(c.name)}</option>`).join("");
+  await loadSectorConfig();
 }
 $("guildSelect").addEventListener("change",async e=>{guildId=e.target.value;try{await load();status("Servidor atualizado.")}catch(x){status(x.message)}});
 $("refresh").onclick=async()=>{try{await load();status("Dados atualizados.")}catch(e){status(e.message)}};
@@ -116,5 +117,25 @@ $("publishRecruitment").onclick=async()=>{
  try{
   await api('/api/'+guildId+'/recruitment/publish',{method:"POST",body:JSON.stringify({channelId:$("recruitPublishChannel").value})});
   status("Mensagem de recrutamento publicada no Discord.");
+ }catch(e){status(e.message)}
+};
+
+const sectorRoleFields={inteligencia:"sectorRoleInteligencia",recursos:"sectorRoleRecursos",desenvolvimento:"sectorRoleDesenvolvimento",operacoes:"sectorRoleOperacoes"};
+async function loadSectorConfig(){
+ const eligible=roles.filter(r=>!r.managed);
+ for(const [key,id] of Object.entries(sectorRoleFields)){
+  const el=$(id);if(!el)continue;
+  el.innerHTML='<option value="">Não atribuir cargo</option>'+eligible.map(r=>'<option value="'+r.id+'">'+escapeHtml(r.name)+'</option>').join('');
+ }
+ try{
+  const c=await api('/api/'+guildId+'/sectors/config');
+  for(const [key,id] of Object.entries(sectorRoleFields))$(id).value=c.roleIds?.[key]||"";
+ }catch(e){status("Não foi possível carregar cargos dos setores: "+e.message)}
+}
+$("saveSectorRoles").onclick=async()=>{
+ try{
+  const roleIds={};for(const [key,id] of Object.entries(sectorRoleFields)){const value=$(id).value;if(value)roleIds[key]=value}
+  await api('/api/'+guildId+'/sectors/config',{method:"PUT",body:JSON.stringify({roleIds})});
+  status("Cargos dos setores salvos. O comando /setorla usará esta configuração.");
  }catch(e){status(e.message)}
 };
