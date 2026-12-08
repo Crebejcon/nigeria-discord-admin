@@ -427,7 +427,7 @@ async function publishRecruitmentPanel(guild, channelId) {
     throw new Error("O bot precisa de Ver canal, Enviar mensagens e Incorporar links nesse canal.");
   }
   const embed = new EmbedBuilder().setColor(0x168447).setTitle("🇳🇬 " + c.title).setDescription(c.description).setFooter({ text: "NIGÉRIA • CENTRAL DE RECRUTAMENTO" });
-  embed.setImage(c.image || "https://upload.wikimedia.org/wikipedia/commons/9/96/Animated-Flag-Nigeria.gif");
+  embed.setImage("https://upload.wikimedia.org/wikipedia/commons/9/96/Animated-Flag-Nigeria.gif");
   const row = new ActionRowBuilder().addComponents({ type: 2, style: 1, label: "📝 Iniciar inscrição", custom_id: "nigeria:recruitment:apply" });
   const msg = await channel.send({ embeds: [embed], components: [row] });
   await audit(guild, `Central de recrutamento publicada em #${channel.name}`);
