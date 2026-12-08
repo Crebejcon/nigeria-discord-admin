@@ -29,7 +29,7 @@ async function load(){
 $("guildSelect").addEventListener("change",async e=>{guildId=e.target.value;try{await load();status("Servidor atualizado.")}catch(x){status(x.message)}});
 $("refresh").onclick=async()=>{try{await load();status("Dados atualizados.")}catch(e){status(e.message)}};
 $("logout").onclick=async()=>{await api("/logout",{method:"POST"});location.href="/"};
-document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x===b));document.querySelectorAll(".tabpage").forEach(x=>x.classList.toggle("hidden",x.id!==b.dataset.tab))});
+$("sectionSelect").addEventListener("change",e=>{document.querySelectorAll(".tabpage").forEach(x=>x.classList.toggle("hidden",x.id!==e.target.value))});
 $("createChannel").onclick=async()=>{try{await api(`/api/${guildId}/channels`,{method:"POST",body:JSON.stringify({name:$("channelName").value,kind:$("channelKind").value})});$("channelName").value="";await load();status("Canal criado.")}catch(e){status(e.message)}};
 $("createRole").onclick=async()=>{try{await api(`/api/${guildId}/roles`,{method:"POST",body:JSON.stringify({name:$("roleName").value})});$("roleName").value="";await load();status("Cargo criado.")}catch(e){status(e.message)}};
 $("sendAnnouncement").onclick=async()=>{try{await api(`/api/${guildId}/announce`,{method:"POST",body:JSON.stringify({channelId:$("announceChannel").value,message:$("announceMessage").value})});$("announceMessage").value="";status("Aviso publicado.")}catch(e){status(e.message)}};
