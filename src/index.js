@@ -10,7 +10,8 @@ const required = ["DISCORD_TOKEN", "DISCORD_CLIENT_ID", "DISCORD_CLIENT_SECRET",
 for (const key of required) if (!process.env[key]) throw new Error(`Variável ausente: ${key}`);
 
 const app = express();
-const client = new Client({ intents: [GatewayIntentBits.Guilds] });
+const store = require("./store");
+const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers] });
 const rest = new REST({ version: "10" }).setToken(process.env.DISCORD_TOKEN);
 
 app.set("trust proxy", 1);
@@ -205,6 +206,40 @@ app.post("/api/:guildId/announce", requireLogin, requireGuildAdmin, async (req, 
     await audit(req.guild, `Aviso publicado em #${ch.name}`);
     res.json({ ok: true });
   } catch (e) { res.status(400).json({ error: e.message }); }
+});
+
+
+const DATA_KINDS = new Set(["warnings","departments","applications","actions","logs"]);
+app.get("/api/:guildId/members", requireLogin, requireGuildAdmin, async (req,res) => {
+  try {
+    const members = await req.guild.members.fetch({limit:1000});
+    res.json(members.map(m=>({id:m.id,username:m.user.username,displayName:m.displayName,bot:m.user.bot,joinedAt:m.joinedAt})).sort((a,b)=>a.displayName.localeCompare(b.displayName)));
+  } catch(e) { res.status(400).json({error:"Não consegui listar os membros. Ative 'Server Members Intent' (Intenção de membros do servidor) na aba Bot do Developer Portal e faça novo deploy."}); }
+});
+app.get("/api/:guildId/data/:kind", requireLogin, requireGuildAdmin, async (req,res) => {
+  try {
+    if(!DATA_KINDS.has(req.params.kind)) return res.status(404).json({error:"Área não encontrada."});
+    res.json(await store.allRecords(req.guild,req.params.kind));
+  } catch(e) { res.status(500).json({error:e.message}); }
+});
+app.post("/api/:guildId/data/:kind", requireLogin, requireGuildAdmin, async (req,res) => {
+  try {
+    const kind=req.params.kind, d=req.body||{};
+    if(!["warnings","departments","applications","actions"].includes(kind)) return res.status(400).json({error:"Área inválida."});
+    const fields = Object.values(d).filter(v=>typeof v==="string");
+    if(!fields.length || fields.some(v=>v.length>700)) return res.status(400).json({error:"Preencha os campos e use textos curtos."});
+    const record=await store.addRecord(req.guild,kind,d,req.session.user.id);
+    await audit(req.guild, "Novo registro em "+kind);
+    res.json(record);
+  } catch(e) { res.status(400).json({error:e.message}); }
+});
+app.delete("/api/:guildId/data/:kind/:id", requireLogin, requireGuildAdmin, async (req,res) => {
+  try {
+    if(!["warnings","departments","applications","actions"].includes(req.params.kind)) return res.status(400).json({error:"Área inválida."});
+    await store.removeRecord(req.guild,req.params.kind,req.params.id,req.session.user.id);
+    await audit(req.guild, "Registro removido de "+req.params.kind);
+    res.json({ok:true});
+  } catch(e) { res.status(400).json({error:e.message}); }
 });
 
 app.get("/health", (_req, res) => res.json({ ok: true }));
