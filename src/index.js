@@ -311,7 +311,7 @@ function sectorPanelPayload(config) {
     .setCustomId("nigeria:sector")
     .setPlaceholder("Selecione uma opção...")
     .setMinValues(1).setMaxValues(1)
-    .addOptions(configured.map(s => ({ label: s.name, value: s.key, description: s.description.slice(0, 100), emoji: s.emoji })));
+    .addOptions(...configured.map(s => ({ label: s.name, value: s.key, description: s.description.slice(0, 100), emoji: s.emoji })), { label: "Selecionar equipe bala", value: "equipe_bala", description: "Candidatura para a equipe de PvP e P1", emoji: "🎯" });
   return { embeds: [embed], components: [new ActionRowBuilder().addComponents(menu)] };
 }
 async function publishSectorPanel(guild, channelId) {
@@ -508,6 +508,35 @@ client.on("interactionCreate", async interaction => {
     } catch (e) {
       return interaction.reply(withFlag({ content: `❌ Não consegui publicar: ${e.message}`, ephemeral: true }));
     }
+  }
+  if (interaction.isStringSelectMenu() && interaction.customId === "nigeria:sector" && interaction.values[0] === "equipe_bala") {
+    await interaction.deferReply({ ephemeral: true });
+    try {
+      const guild = interaction.guild;
+      const member = await guild.members.fetch(interaction.user.id);
+      const existing = guild.channels.cache.find(ch => ch.type === ChannelType.GuildText && ch.topic === "nigeria:equipe-bala:" + interaction.user.id);
+      if (existing) return interaction.editReply({ content: "Você já possui uma candidatura aberta: " + existing.toString() });
+      const gifPath = path.join(__dirname, "..", "public", "equipe-bala.gif");
+      if (!fs.existsSync(gifPath)) throw new Error("O GIF da equipe ainda não foi enviado para o projeto.");
+      const safeName = interaction.user.username.toLowerCase().replace(/[^a-z0-9-]/g, "-").replace(/-+/g, "-").slice(0, 18) || "candidato";
+      const overwrites = [
+        { id: guild.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] },
+        { id: member.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.AttachFiles] },
+        { id: client.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.AttachFiles, PermissionFlagsBits.ManageChannels] }
+      ];
+      const ticket = await guild.channels.create({ name: "equipe-bala-" + safeName, type: ChannelType.GuildText, parent: interaction.channel.parentId || undefined, topic: "nigeria:equipe-bala:" + interaction.user.id, permissionOverwrites: overwrites, reason: "Candidatura para a equipe PvP e P1" });
+      const embed = new EmbedBuilder().setColor(0xc7a64b).setTitle("🎯 CANDIDATURA — EQUIPE BALA").setDescription("Olá, " + member.toString() + "! Seu interesse em fazer parte da **Equipe Bala (PvP e P1)** foi registrado.\n\nUse este canal para conversar com a liderança e apresentar sua candidatura. Informe sua experiência em PvP/P1, disponibilidade e por que deseja entrar na equipe.\n\n**Atenção:** aguarde a avaliação da liderança antes de considerar sua entrada confirmada.").setImage("attachment://equipe-bala.gif").setFooter({ text: "NIGÉRIA • RECRUTAMENTO DA EQUIPE BALA" });
+      const closeRow = new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("nigeria:equipe-bala:close").setStyle(ButtonStyle.Danger).setLabel("Fechar candidatura"));
+      await ticket.send({ content: member.toString(), embeds: [embed], components: [closeRow], files: [{ attachment: gifPath, name: "equipe-bala.gif" }], allowedMentions: { users: [member.id] } });
+      await audit(guild, member.user.username + " abriu candidatura para Equipe Bala (PvP/P1)");
+      return interaction.editReply({ content: "✅ Sua candidatura foi aberta: " + ticket.toString() });
+    } catch (e) { return interaction.editReply({ content: "❌ Não consegui abrir sua candidatura: " + e.message }); }
+  }
+  if (interaction.isButton() && interaction.customId === "nigeria:equipe-bala:close") {
+    if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageChannels)) return interaction.reply({ content: "Somente a equipe responsável pode fechar esta candidatura.", ephemeral: true });
+    await interaction.reply({ content: "🔒 Candidatura encerrada. Este canal será excluído em alguns segundos." });
+    setTimeout(() => interaction.channel?.delete("Candidatura da Equipe Bala encerrada").catch(() => {}), 3000);
+    return;
   }
   if (interaction.isStringSelectMenu() && interaction.customId === "nigeria:sector") {
     const selected = SECTORS.find(s => s.key === interaction.values[0]);
