@@ -565,15 +565,25 @@ client.on("interactionCreate", async interaction => {
       const teamKey = interaction.customId.startsWith("nigeria:equipe-bnc:apply:") ? interaction.customId.split(":").pop() : "bala";
       const teamName = teamKey === "fuga" ? "Equipe Fuga" : "Equipe Bala";
       const teamSlug = teamKey === "fuga" ? "equipe-fuga" : "equipe-bala";
+      await guild.channels.fetch();
       const existing = guild.channels.cache.find(ch => ch.type === ChannelType.GuildText && ch.topic === "nigeria:" + teamSlug + ":" + interaction.user.id);
       if (existing) return interaction.editReply({ content: "Você já possui uma candidatura aberta: " + existing.toString() });
       const gifPath = path.join(__dirname, "..", "public", "equipe-bala.gif");
       if (!fs.existsSync(gifPath)) throw new Error("O GIF da equipe ainda não foi enviado para o projeto.");
       const safeName = interaction.user.username.toLowerCase().replace(/[^a-z0-9-]/g, "-").replace(/-+/g, "-").slice(0, 18) || "candidato";
+      const sourceOverwrites = interaction.channel?.permissionOverwrites?.cache;
+      const staffRoleIds = new Set(
+        [...(sourceOverwrites?.values?.() || [])]
+          .filter(overwrite => overwrite.type === 0 && overwrite.id !== guild.roles.everyone.id && overwrite.id !== client.user.id && overwrite.allow.has(PermissionFlagsBits.ViewChannel))
+          .map(overwrite => overwrite.id)
+      );
+      guild.roles.cache
+        .filter(role => role.id !== guild.roles.everyone.id && (role.permissions.has(PermissionFlagsBits.Administrator) || role.permissions.has(PermissionFlagsBits.ManageChannels)))
+        .forEach(role => staffRoleIds.add(role.id));
       const overwrites = [
         { id: guild.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] },
         { id: member.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.AttachFiles] },
-        ...guild.roles.cache.filter(role => role.id !== guild.roles.everyone.id && (role.permissions.has(PermissionFlagsBits.Administrator) || role.permissions.has(PermissionFlagsBits.ManageChannels))).map(role => ({ id: role.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] })),
+        ...[...staffRoleIds].map(id => ({ id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] })),
         { id: client.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.AttachFiles, PermissionFlagsBits.ManageChannels] }
       ];
       const ticket = await guild.channels.create({ name: teamSlug + "-" + safeName, type: ChannelType.GuildText, parent: interaction.channel?.parentId || undefined, topic: "nigeria:" + teamSlug + ":" + interaction.user.id, permissionOverwrites: overwrites, reason: "Candidatura para " + teamName });
@@ -633,29 +643,16 @@ async function publishTeamBalaPanel(guild, channelId, invokingChannel = null) {
   const channel = invokingChannel || await guild.channels.fetch(channelId);
   if (!channel?.isTextBased() || !channel.send) throw new Error("Canal inválido para publicar o painel.");
   const botMember = guild.members.me || await guild.members.fetch(client.user.id);
-  let botPermissions = channel.permissionsFor(botMember);
-  const requiredPermissions = [
-    PermissionFlagsBits.ViewChannel,
-    PermissionFlagsBits.SendMessages,
-    PermissionFlagsBits.EmbedLinks,
-    PermissionFlagsBits.AttachFiles,
-    PermissionFlagsBits.ReadMessageHistory
-  ];
-  if (!botPermissions || !requiredPermissions.every(permission => botPermissions.has(permission))) {
-    if (!botPermissions?.has(PermissionFlagsBits.ManageChannels)) {
-      throw new Error("O bot não tem acesso a este canal privado. Dê ao cargo do bot as permissões Ver canal, Enviar mensagens, Inserir links e Anexar arquivos, ou permita Gerenciar canais para que ele ajuste o acesso.");
-    }
-    await channel.permissionOverwrites.edit(botMember, {
-      ViewChannel: true,
-      SendMessages: true,
-      EmbedLinks: true,
-      AttachFiles: true,
-      ReadMessageHistory: true
-    }, { reason: "Permitir ao bot publicar o painel de recrutamento BNC" });
-    botPermissions = channel.permissionsFor(botMember);
-    if (!requiredPermissions.every(permission => botPermissions?.has(permission))) {
-      throw new Error("Não foi possível conceder ao bot as permissões necessárias neste canal.");
-    }
+  const botPermissions = channel.permissionsFor(botMember);
+  const missing = [
+    [PermissionFlagsBits.ViewChannel, "Ver canal"],
+    [PermissionFlagsBits.SendMessages, "Enviar mensagens"],
+    [PermissionFlagsBits.EmbedLinks, "Inserir links"],
+    [PermissionFlagsBits.AttachFiles, "Anexar arquivos"],
+    [PermissionFlagsBits.ReadMessageHistory, "Ler histórico de mensagens"]
+  ].filter(([permission]) => !botPermissions?.has(permission)).map(([, label]) => label);
+  if (missing.length) {
+    throw new Error("O canal é privado ou está sem permissões para o bot. Em Editar canal > Permissões, adicione o cargo do bot e permita: " + missing.join(", ") + ". O bot não consegue liberar acesso a um canal privado do qual foi excluído.");
   }
   const gifPath = path.join(__dirname, "..", "public", "equipe-bala.gif");
   if (!fs.existsSync(gifPath)) throw new Error("Envie public/equipe-bala.gif ao GitHub antes de publicar.");
