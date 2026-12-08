@@ -435,7 +435,13 @@ client.on("interactionCreate", async interaction => {
         {type:2,style:3,label:"Aprovar",custom_id:"nigeria:recruitment:approve:"+record.id},
         {type:2,style:4,label:"Reprovar",custom_id:"nigeria:recruitment:reject:"+record.id}
       );
-      await ch.send(withFlag({embeds,components:[row],allowedMentions:{users:[]}}));
+      for (let i = 0; i < embeds.length; i++) {
+        await ch.send(withFlag({
+          embeds:[embeds[i]],
+          ...(i === 0 ? {components:[row]} : {}),
+          allowedMentions:{users:[]}
+        }));
+      }
       recruitmentDrafts.delete(key);
       return interaction.editReply(withFlag("✅ Inscrição enviada! A equipe responsável irá analisar suas respostas."));
     } catch(e) {
