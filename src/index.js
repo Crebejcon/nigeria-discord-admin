@@ -358,30 +358,85 @@ async function canReviewRecruitment(interaction, config) {
   return (config.reviewerRoleIds||[]).some(id=>interaction.member?.roles?.cache?.has(id));
 }
 
+const recruitmentDrafts = new Map();
+const RECRUITMENT_DRAFT_TTL = 30 * 60 * 1000;
+function recruitmentDraftKey(interaction, token) {
+  return interaction.guildId + ":" + interaction.user.id + ":" + token;
+}
+function recruitmentModal(config, token, step) {
+  const ModalBuilder = require("discord.js").ModalBuilder;
+  const TextInputBuilder = require("discord.js").TextInputBuilder;
+  const start = step * 5;
+  const questions = config.questions.slice(start, start + 5);
+  const modal = new ModalBuilder()
+    .setCustomId("nigeria:recruitment:step:" + step + ":" + token)
+    .setTitle((config.title + " • " + (step + 1) + "/3").slice(0, 45));
+  modal.addComponents(...questions.map((q, i) => new ActionRowBuilder().addComponents(
+    new TextInputBuilder().setCustomId("q" + (start + i))
+      .setLabel(q.label.slice(0, 45))
+      .setStyle(q.style === "paragraph" ? 2 : 1)
+      .setRequired(q.required !== false).setMaxLength(1000)
+  )));
+  return modal;
+}
 client.on("interactionCreate", async interaction => {
 
   if (interaction.isButton() && interaction.customId === "nigeria:recruitment:apply") {
-    const c=await getRecruitmentConfig(interaction.guild);
-    const modal=new (require("discord.js").ModalBuilder)().setCustomId("nigeria:recruitment:submit").setTitle(c.title.slice(0,45));
-    const rows=c.questions.slice(0,5).map((q,i)=>new ActionRowBuilder().addComponents(new (require("discord.js").TextInputBuilder)().setCustomId("q"+i).setLabel(q.label.slice(0,45)).setStyle(q.style==="paragraph"?2:1).setRequired(q.required!==false).setMaxLength(1000)));
-    modal.addComponents(...rows);
-    return interaction.showModal(modal);
+    const c = await getRecruitmentConfig(interaction.guild);
+    if (!c.questions?.length) return interaction.reply({content:"As inscrições ainda não estão configuradas.",ephemeral:true});
+    const token = require("crypto").randomBytes(12).toString("hex");
+    const key = recruitmentDraftKey(interaction, token);
+    recruitmentDrafts.set(key, {config:c,answers:[],expiresAt:Date.now()+RECRUITMENT_DRAFT_TTL});
+    return interaction.showModal(recruitmentModal(c, token, 0));
   }
-  if (interaction.isModalSubmit() && interaction.customId === "nigeria:recruitment:submit") {
+  if (interaction.isModalSubmit() && interaction.customId.startsWith("nigeria:recruitment:step:")) {
+    const parts = interaction.customId.split(":");
+    const step = Number(parts[3]), token = parts[4];
+    const key = recruitmentDraftKey(interaction, token);
+    const draft = recruitmentDrafts.get(key);
+    if (!draft || draft.expiresAt < Date.now()) {
+      recruitmentDrafts.delete(key);
+      return interaction.reply({content:"Sua inscrição expirou. Clique em **Iniciar inscrição** para começar novamente.",ephemeral:true});
+    }
+    const start = step * 5;
+    const batch = draft.config.questions.slice(start, start + 5);
+    for (let i = 0; i < batch.length; i++) {
+      const q = batch[i];
+      const answer = interaction.fields.getTextInputValue("q" + (start + i));
+      draft.answers.push({question:q.label,answer});
+    }
+    draft.expiresAt = Date.now() + RECRUITMENT_DRAFT_TTL;
+    const totalSteps = Math.ceil(draft.config.questions.length / 5);
+    if (step + 1 < totalSteps) {
+      recruitmentDrafts.set(key, draft);
+      return interaction.showModal(recruitmentModal(draft.config, token, step + 1));
+    }
     await interaction.deferReply({ephemeral:true});
     try {
-      const c=await getRecruitmentConfig(interaction.guild);
-      const answers=c.questions.slice(0,5).map((q,i)=>({question:q.label,answer:interaction.fields.getTextInputValue("q"+i)}));
-      const record=await store.addRecord(interaction.guild,"applications",{type:"recruitment_submission",candidate:interaction.user.username,discord:interaction.user.id,status:"Pendente",answers});
-      const ch=await interaction.guild.channels.fetch(c.reviewChannelId);
-      const embed=new EmbedBuilder().setColor(0xc7a64b).setTitle("📨 Nova inscrição — Nigéria").setDescription("Candidato: <@"+interaction.user.id+">\nStatus: **Pendente**").addFields(answers.map(a=>({name:a.question,value:a.answer.slice(0,1024)}))).setFooter({text:"ID: "+record.id});
-      const row=new ActionRowBuilder().addComponents(
+      const c = draft.config, answers = draft.answers;
+      const record = await store.addRecord(interaction.guild,"applications",{type:"recruitment_submission",candidate:interaction.user.username,discord:interaction.user.id,status:"Pendente",answers});
+      const ch = await interaction.guild.channels.fetch(c.reviewChannelId);
+      const embeds = [];
+      for (let i = 0; i < answers.length; i += 5) {
+        const fields = answers.slice(i,i+5).map(a=>({name:a.question.slice(0,256),value:(a.answer||"—").slice(0,1024)}));
+        const embed = new EmbedBuilder().setColor(0xc7a64b)
+          .setTitle(i===0 ? "📨 Nova inscrição — Nigéria" : "Continuação da inscrição")
+          .setDescription(i===0 ? "Candidato: <@"+interaction.user.id+">\nStatus: **Pendente**" : "Candidato: <@"+interaction.user.id+">");
+        embed.addFields(fields);
+        if (i + 5 >= answers.length) embed.setFooter({text:"ID: "+record.id});
+        embeds.push(embed);
+      }
+      const row = new ActionRowBuilder().addComponents(
         {type:2,style:3,label:"Aprovar",custom_id:"nigeria:recruitment:approve:"+record.id},
         {type:2,style:4,label:"Reprovar",custom_id:"nigeria:recruitment:reject:"+record.id}
       );
-      await ch.send(withFlag({embeds:[embed],components:[row],allowedMentions:{users:[]}}));
+      await ch.send(withFlag({embeds,components:[row],allowedMentions:{users:[]}}));
+      recruitmentDrafts.delete(key);
       return interaction.editReply(withFlag("✅ Inscrição enviada! A equipe responsável irá analisar suas respostas."));
-    } catch(e) { return interaction.editReply(withFlag("❌ Não foi possível enviar sua inscrição: "+e.message)); }
+    } catch(e) {
+      recruitmentDrafts.delete(key);
+      return interaction.editReply(withFlag("❌ Não foi possível enviar sua inscrição: "+e.message));
+    }
   }
   if (interaction.isButton() && interaction.customId.startsWith("nigeria:recruitment:")) {
     const parts=interaction.customId.split(":");
@@ -454,7 +509,7 @@ client.on("interactionCreate", async interaction => {
 });
 
 
-const MAX_RECRUITMENT_QUESTIONS = 5;
+const MAX_RECRUITMENT_QUESTIONS = 15;
 async function publishRecruitmentPanel(guild, channelId) {
   const c = await getRecruitmentConfig(guild);
   if (!c.questions?.length) throw new Error("Configure e salve as perguntas no painel antes de publicar.");
@@ -483,7 +538,7 @@ app.put("/api/:guildId/recruitment/config", requireLogin, requireGuildAdmin, asy
   try {
     const c=req.body||{};
     if (!checkText(c.title,100) || !checkText(c.description,1000)) return res.status(400).json({error:"Informe título e descrição."});
-    if (!Array.isArray(c.questions) || c.questions.length<1 || c.questions.length>MAX_RECRUITMENT_QUESTIONS) return res.status(400).json({error:"Configure de 1 a 5 perguntas (limite do formulário do Discord)."});
+    if (!Array.isArray(c.questions) || c.questions.length<1 || c.questions.length>MAX_RECRUITMENT_QUESTIONS) return res.status(400).json({error:"Configure de 1 a 15 perguntas. O formulário será dividido automaticamente em etapas de até 5 perguntas."});
     if (c.questions.some(q=>!checkText(q.label,100) || !["short","paragraph"].includes(q.style))) return res.status(400).json({error:"Revise as perguntas e os tipos de resposta."});
     const channel=await req.guild.channels.fetch(c.reviewChannelId).catch(()=>null);
     if (!channel || !channel.isTextBased()) return res.status(400).json({error:"Selecione um canal de recebimento válido."});
