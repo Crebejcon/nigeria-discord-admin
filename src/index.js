@@ -515,8 +515,7 @@ client.on("interactionCreate", async interaction => {
     const modal = new ModalBuilder().setCustomId("nigeria:equipe-bala:apply").setTitle("Candidatura • Equipe Bala");
     modal.addComponents(
       new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("pvp_experience").setLabel("Informe sua experiência em PvP/P1").setStyle(2).setRequired(true).setMaxLength(1000)),
-      new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("pvp_availability").setLabel("Qual sua disponibilidade?").setStyle(2).setRequired(true).setMaxLength(1000)),
-      new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("pvp_reason").setLabel("Por que deseja entrar na equipe de PvP?").setStyle(2).setRequired(true).setMaxLength(1000))
+      new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("pvp_availability_reason").setLabel("Disponibilidade e por que quer entrar na equipe PvP").setStyle(2).setRequired(true).setMaxLength(1000))
     );
     return interaction.showModal(modal);
   }
@@ -539,8 +538,7 @@ client.on("interactionCreate", async interaction => {
       const ticket = await guild.channels.create({ name: "equipe-bala-" + safeName, type: ChannelType.GuildText, parent: interaction.channel?.parentId || undefined, topic: "nigeria:equipe-bala:" + interaction.user.id, permissionOverwrites: overwrites, reason: "Candidatura para a equipe PvP e P1" });
       const answers = [
         { name: "Informe sua experiência em PvP/P1", value: interaction.fields.getTextInputValue("pvp_experience").slice(0, 1024) },
-        { name: "Disponibilidade", value: interaction.fields.getTextInputValue("pvp_availability").slice(0, 1024) },
-        { name: "Por que deseja entrar na equipe de PvP?", value: interaction.fields.getTextInputValue("pvp_reason").slice(0, 1024) }
+        { name: "Disponibilidade e por que deseja entrar na equipe de PvP", value: interaction.fields.getTextInputValue("pvp_availability_reason").slice(0, 1024) }
       ];
       const embed = new EmbedBuilder().setColor(0xc7a64b).setTitle("🎯 CANDIDATURA — EQUIPE BALA").setDescription("Olá, " + member.toString() + "! Sua candidatura para a equipe **PvP e P1** foi recebida.").addFields(answers).setImage("attachment://equipe-bala.gif").setFooter({ text: "NIGÉRIA • RECRUTAMENTO DA EQUIPE BALA" });
       const closeRow = new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("nigeria:equipe-bala:close").setStyle(ButtonStyle.Danger).setLabel("Fechar candidatura"));
