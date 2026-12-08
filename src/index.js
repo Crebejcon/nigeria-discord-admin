@@ -88,15 +88,17 @@ function checkText(s, max = 1800) {
   return typeof s === "string" && s.trim().length > 0 && s.length <= max;
 }
 
-const NIGERIA_BANNER_PATH = path.join(__dirname, "..", "public", "nigeria-banner.gif");
-const NIGERIA_BANNER_NAME = "nigeria-banner.gif";
-// Keep ordinary bot messages free of decorative images. Only the two main panels attach the banner.
+const NIGERIA_SECTORS_GIF_PATH = path.join(__dirname, "..", "public", "nigeria-setores.gif");
+const NIGERIA_SECTORS_GIF_NAME = "nigeria-setores.gif";
+const NIGERIA_RECRUITMENT_GIF_PATH = path.join(__dirname, "..", "public", "nigeria-recrutamento.gif");
+const NIGERIA_RECRUITMENT_GIF_NAME = "nigeria-recrutamento.gif";
+// Keep ordinary bot messages free of decorative images. Each main panel has its own GIF.
 function withFlag(payload) {
   return typeof payload === "string" ? { content: payload } : { ...payload };
 }
-function requireNigeriaBanner() {
-  if (!fs.existsSync(NIGERIA_BANNER_PATH)) {
-    throw new Error("Arquivo public/nigeria-banner.gif ausente. Adicione o GIF original do painel nessa pasta antes de publicar.");
+function requirePanelGifs() {
+  for (const file of [NIGERIA_SECTORS_GIF_PATH, NIGERIA_RECRUITMENT_GIF_PATH]) {
+    if (!fs.existsSync(file)) throw new Error("Arquivo de GIF ausente: " + path.basename(file));
   }
 }
 
@@ -303,7 +305,7 @@ function sectorPanelPayload(config) {
     .setColor(0x168447)
     .setTitle("🇳🇬 CENTRAL DE SETORES")
     .setDescription(description)
-    .setImage(`attachment://${NIGERIA_BANNER_NAME}`)
+    .setImage(`attachment://${NIGERIA_SECTORS_GIF_NAME}`)
     .setFooter({ text: "NIGÉRIA • CENTRAL DE SETORES" });
   const menu = new StringSelectMenuBuilder()
     .setCustomId("nigeria:sector")
@@ -317,9 +319,9 @@ async function publishSectorPanel(guild, channelId) {
   if (!channel || !channel.isTextBased() || !channel.send) throw new Error("Escolha um canal de texto válido.");
   const botMember = guild.members.me;
   if (!botMember.permissionsIn(channel).has(["ViewChannel", "SendMessages", "EmbedLinks", "AttachFiles"])) throw new Error("O bot precisa de Ver canal, Enviar mensagens, Incorporar links e Anexar arquivos nesse canal.");
-  requireNigeriaBanner();
+  requirePanelGifs();
   const config = await getSectorConfig(guild);
-  const message = await channel.send({ ...sectorPanelPayload(config), files: [{ attachment: NIGERIA_BANNER_PATH, name: NIGERIA_BANNER_NAME }] });
+  const message = await channel.send({ ...sectorPanelPayload(config), files: [{ attachment: NIGERIA_SECTORS_GIF_PATH, name: NIGERIA_SECTORS_GIF_NAME }] });
   return { channel: channel.name, messageId: message.id };
 }
 
@@ -543,11 +545,11 @@ async function publishRecruitmentPanel(guild, channelId) {
     throw new Error("O bot precisa de Ver canal, Enviar mensagens, Incorporar links e Anexar arquivos nesse canal.");
   }
   requireNigeriaBanner();
-  const embed = new EmbedBuilder().setColor(0x168447).setTitle("🇳🇬 " + c.title).setDescription(c.description).setImage(`attachment://${NIGERIA_BANNER_NAME}`).setFooter({ text: "NIGÉRIA • CENTRAL DE RECRUTAMENTO" });
+  const embed = new EmbedBuilder().setColor(0x168447).setTitle("🇳🇬 " + c.title).setDescription(c.description).setImage(`attachment://${NIGERIA_RECRUITMENT_GIF_NAME}`).setFooter({ text: "NIGÉRIA • CENTRAL DE RECRUTAMENTO" });
   const row = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId("nigeria:recruitment:apply").setStyle(ButtonStyle.Primary).setLabel("Iniciar inscrição")
   );
-  const msg = await channel.send({ embeds: [embed], components: [row], files: [{ attachment: NIGERIA_BANNER_PATH, name: NIGERIA_BANNER_NAME }] });
+  const msg = await channel.send({ embeds: [embed], components: [row], files: [{ attachment: NIGERIA_RECRUITMENT_GIF_PATH, name: NIGERIA_RECRUITMENT_GIF_NAME }] });
   await audit(guild, `Central de recrutamento publicada em #${channel.name}`);
   return { channel: channel.name, messageId: msg.id };
 }
