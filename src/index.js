@@ -409,7 +409,12 @@ client.on("interactionCreate", async interaction => {
     const totalSteps = Math.ceil(draft.config.questions.length / 5);
     if (step + 1 < totalSteps) {
       recruitmentDrafts.set(key, draft);
-      return interaction.showModal(recruitmentModal(draft.config, token, step + 1));
+      const next = step + 1;
+      const row = new ActionRowBuilder().addComponents({
+        type:2,style:1,label:"Continuar inscrição (" + (next + 1) + "/" + totalSteps + ")",
+        custom_id:"nigeria:recruitment:continue:" + next + ":" + token
+      });
+      return interaction.reply({content:"✅ Etapa " + (step + 1) + " de " + totalSteps + " concluída. Clique abaixo para responder às próximas perguntas.",components:[row],ephemeral:true});
     }
     await interaction.deferReply({ephemeral:true});
     try {
@@ -437,6 +442,17 @@ client.on("interactionCreate", async interaction => {
       recruitmentDrafts.delete(key);
       return interaction.editReply(withFlag("❌ Não foi possível enviar sua inscrição: "+e.message));
     }
+  }
+  if (interaction.isButton() && interaction.customId.startsWith("nigeria:recruitment:continue:")) {
+    const parts = interaction.customId.split(":");
+    const step = Number(parts[3]), token = parts[4];
+    const key = recruitmentDraftKey(interaction, token);
+    const draft = recruitmentDrafts.get(key);
+    if (!draft || draft.expiresAt < Date.now()) {
+      recruitmentDrafts.delete(key);
+      return interaction.reply({content:"Sua inscrição expirou. Clique em **Iniciar inscrição** para começar novamente.",ephemeral:true});
+    }
+    return interaction.showModal(recruitmentModal(draft.config, token, step));
   }
   if (interaction.isButton() && interaction.customId.startsWith("nigeria:recruitment:")) {
     const parts=interaction.customId.split(":");
