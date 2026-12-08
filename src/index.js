@@ -64,7 +64,7 @@ async function audit(guild, text) {
   if (!id) return;
   try {
     const ch = await guild.channels.fetch(id);
-    if (ch && ch.isTextBased()) await ch.send({ content: `🛡️ **Painel Nigéria** — ${text}` });
+    if (ch && ch.isTextBased()) await ch.send(withFlag({ content: `🛡️ **Painel Nigéria** — ${text}` }));
   } catch {}
 }
 function cleanName(s) {
@@ -72,6 +72,15 @@ function cleanName(s) {
 }
 function checkText(s, max = 1800) {
   return typeof s === "string" && s.trim().length > 0 && s.length <= max;
+}
+
+const NIGERIA_FLAG_GIF = "https://upload.wikimedia.org/wikipedia/commons/9/96/Animated-Flag-Nigeria.gif";
+function flagEmbed() {
+  return new EmbedBuilder().setColor(0x168447).setImage(NIGERIA_FLAG_GIF);
+}
+function withFlag(payload) {
+  const data = typeof payload === "string" ? { content: payload } : { ...payload };
+  return { ...data, embeds: [flagEmbed(), ...(data.embeds || [])] };
 }
 
 app.get("/login", (req, res) => {
@@ -202,7 +211,7 @@ app.post("/api/:guildId/announce", requireLogin, requireGuildAdmin, async (req, 
     if (!checkText(message, 1800)) return res.status(400).json({ error: "Mensagem vazia ou muito longa." });
     const ch = await req.guild.channels.fetch(channelId);
     if (!ch || !ch.isTextBased()) return res.status(400).json({ error: "Escolha um canal de texto." });
-    await ch.send({ content: message, allowedMentions: { parse: [] } });
+    await ch.send(withFlag({ content: message, allowedMentions: { parse: [] } }));
     await audit(req.guild, `Aviso publicado em #${ch.name}`);
     res.json({ ok: true });
   } catch (e) { res.status(400).json({ error: e.message }); }
@@ -267,7 +276,7 @@ function sectorPanelPayload(config) {
     .setColor(0x168447)
     .setTitle("🇳🇬 CENTRAL DE SETORES")
     .setDescription(description)
-    .setImage(SECTOR_IMAGE)
+    
     .setFooter({ text: "NIGÉRIA • CENTRAL DE SETORES" });
   const menu = new StringSelectMenuBuilder()
     .setCustomId("nigeria:sector")
@@ -282,7 +291,7 @@ async function publishSectorPanel(guild, channelId) {
   const botMember = guild.members.me;
   if (!botMember.permissionsIn(channel).has(["ViewChannel", "SendMessages", "EmbedLinks"])) throw new Error("O bot precisa de Ver canal, Enviar mensagens e Incorporar links nesse canal.");
   const config = await getSectorConfig(guild);
-  const message = await channel.send(sectorPanelPayload(config));
+  const message = await channel.send(withFlag(sectorPanelPayload(config)));
   return { channel: channel.name, messageId: message.id };
 }
 
@@ -341,16 +350,16 @@ client.on("interactionCreate", async interaction => {
         {type:2,style:3,label:"Aprovar",custom_id:"nigeria:recruitment:approve:"+record.id},
         {type:2,style:4,label:"Reprovar",custom_id:"nigeria:recruitment:reject:"+record.id}
       );
-      await ch.send({embeds:[embed],components:[row],allowedMentions:{users:[]}});
-      return interaction.editReply("✅ Inscrição enviada! A equipe responsável irá analisar suas respostas.");
-    } catch(e) { return interaction.editReply("❌ Não foi possível enviar sua inscrição: "+e.message); }
+      await ch.send(withFlag({embeds:[embed],components:[row],allowedMentions:{users:[]}}));
+      return interaction.editReply(withFlag("✅ Inscrição enviada! A equipe responsável irá analisar suas respostas."));
+    } catch(e) { return interaction.editReply(withFlag("❌ Não foi possível enviar sua inscrição: "+e.message)); }
   }
   if (interaction.isButton() && interaction.customId.startsWith("nigeria:recruitment:")) {
     const parts=interaction.customId.split(":");
     if (parts[2]==="apply") return;
     const action=parts[2], id=parts.slice(3).join(":");
     const c=await getRecruitmentConfig(interaction.guild);
-    if (!await canReviewRecruitment(interaction,c)) return interaction.reply({content:"⛔ Você não tem permissão para analisar inscrições.",ephemeral:true});
+    if (!await canReviewRecruitment(interaction,c)) return interaction.reply(withFlag({content:"⛔ Você não tem permissão para analisar inscrições.",ephemeral:true}));
     await interaction.deferReply({ephemeral:true});
     try {
       const rows=await store.allRecords(interaction.guild,"applications");
@@ -365,19 +374,19 @@ client.on("interactionCreate", async interaction => {
       }
       await store.addRecord(interaction.guild,"applications",{type:"recruitment_decision",submissionId:id,status:action==="approve"?"Aprovado":"Reprovado",reviewer:interaction.user.id});
       await interaction.message.edit({components:[]});
-      return interaction.editReply(action==="approve"?"✅ Inscrição aprovada.":"Inscrição reprovada.");
-    } catch(e) { return interaction.editReply("❌ "+e.message); }
+      return interaction.editReply(withFlag(action==="approve"?"✅ Inscrição aprovada.":"Inscrição reprovada."));
+    } catch(e) { return interaction.editReply(withFlag("❌ "+e.message)); }
   }
 
   if (interaction.isChatInputCommand() && interaction.commandName === "recrutamento") {
     if (!interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
-      return interaction.reply({ content: "⛔ Este comando é exclusivo para administradores.", ephemeral: true });
+      return interaction.reply(withFlag({ content: "⛔ Este comando é exclusivo para administradores.", ephemeral: true }));
     }
     try {
       await publishRecruitmentPanel(interaction.guild, interaction.channelId);
-      return interaction.reply({ content: `✅ Painel de recrutamento publicado em <#${interaction.channelId}>.`, ephemeral: true });
+      return interaction.reply(withFlag({ content: `✅ Painel de recrutamento publicado em <#${interaction.channelId}>.`, ephemeral: true }));
     } catch (e) {
-      return interaction.reply({ content: `❌ Não consegui publicar: ${e.message}`, ephemeral: true });
+      return interaction.reply(withFlag({ content: `❌ Não consegui publicar: ${e.message}`, ephemeral: true }));
     }
   }
   if (interaction.isChatInputCommand() && interaction.commandName === "setorla") {
@@ -386,7 +395,7 @@ client.on("interactionCreate", async interaction => {
     }
     try {
       const result = await publishSectorPanel(interaction.guild, interaction.channelId);
-      return interaction.reply({ content: `✅ Painel de setores publicado em <#${interaction.channelId}>.`, ephemeral: true });
+      return interaction.reply(withFlag({ content: `✅ Painel de setores publicado em <#${interaction.channelId}>.`, ephemeral: true }));
     } catch (e) {
       return interaction.reply({ content: `❌ Não consegui publicar: ${e.message}`, ephemeral: true });
     }
@@ -407,10 +416,10 @@ client.on("interactionCreate", async interaction => {
       const remove = sectorRoles.map(x => x.role).filter(r => r.id !== chosen.id && member.roles.cache.has(r.id));
       if (remove.length) await member.roles.remove(remove, "Atualização da seleção de setor da Nigéria");
       if (!member.roles.cache.has(chosen.id)) await member.roles.add(chosen, "Seleção de setor da Nigéria");
-      await interaction.editReply(`✅ Você agora faz parte de **${selected.name}**. Seu cargo foi atualizado automaticamente.`);
+      await interaction.editReply(withFlag(`✅ Você agora faz parte de **${selected.name}**. Seu cargo foi atualizado automaticamente.`));
       await audit(guild, `<@${member.id}> selecionou o setor ${selected.name}`);
     } catch (e) {
-      await interaction.editReply(`❌ ${e.message}`);
+      await interaction.editReply(withFlag(`❌ ${e.message}`));
     }
   }
 });
@@ -427,9 +436,8 @@ async function publishRecruitmentPanel(guild, channelId) {
     throw new Error("O bot precisa de Ver canal, Enviar mensagens e Incorporar links nesse canal.");
   }
   const embed = new EmbedBuilder().setColor(0x168447).setTitle("🇳🇬 " + c.title).setDescription(c.description).setFooter({ text: "NIGÉRIA • CENTRAL DE RECRUTAMENTO" });
-  embed.setImage("https://upload.wikimedia.org/wikipedia/commons/9/96/Animated-Flag-Nigeria.gif");
   const row = new ActionRowBuilder().addComponents({ type: 2, style: 1, label: "📝 Iniciar inscrição", custom_id: "nigeria:recruitment:apply" });
-  const msg = await channel.send({ embeds: [embed], components: [row] });
+  const msg = await channel.send(withFlag({ embeds: [embed], components: [row] }));
   await audit(guild, `Central de recrutamento publicada em #${channel.name}`);
   return { channel: channel.name, messageId: msg.id };
 }
