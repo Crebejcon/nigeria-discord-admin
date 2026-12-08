@@ -391,13 +391,13 @@ client.on("interactionCreate", async interaction => {
   }
   if (interaction.isChatInputCommand() && interaction.commandName === "setorla") {
     if (!interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
-      return interaction.reply({ content: "⛔ Este comando é exclusivo para administradores.", ephemeral: true });
+      return interaction.reply(withFlag({ content: "⛔ Este comando é exclusivo para administradores.", ephemeral: true }));
     }
     try {
       const result = await publishSectorPanel(interaction.guild, interaction.channelId);
       return interaction.reply(withFlag({ content: `✅ Painel de setores publicado em <#${interaction.channelId}>.`, ephemeral: true }));
     } catch (e) {
-      return interaction.reply({ content: `❌ Não consegui publicar: ${e.message}`, ephemeral: true });
+      return interaction.reply(withFlag({ content: `❌ Não consegui publicar: ${e.message}`, ephemeral: true }));
     }
   }
   if (interaction.isStringSelectMenu() && interaction.customId === "nigeria:sector") {
