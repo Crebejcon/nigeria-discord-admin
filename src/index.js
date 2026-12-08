@@ -544,7 +544,7 @@ async function publishRecruitmentPanel(guild, channelId) {
   if (!botMember.permissionsIn(channel).has(["ViewChannel", "SendMessages", "EmbedLinks", "AttachFiles"])) {
     throw new Error("O bot precisa de Ver canal, Enviar mensagens, Incorporar links e Anexar arquivos nesse canal.");
   }
-  requireNigeriaBanner();
+  requirePanelGifs();
   const embed = new EmbedBuilder().setColor(0x168447).setTitle("🇳🇬 " + c.title).setDescription(c.description).setImage(`attachment://${NIGERIA_RECRUITMENT_GIF_NAME}`).setFooter({ text: "NIGÉRIA • CENTRAL DE RECRUTAMENTO" });
   const row = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId("nigeria:recruitment:apply").setStyle(ButtonStyle.Primary).setLabel("Iniciar inscrição")
