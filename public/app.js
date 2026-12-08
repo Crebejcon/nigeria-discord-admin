@@ -103,7 +103,7 @@ async function loadRecruitmentConfig(){
 }
 $("addRecruitQuestion").onclick=()=>{
  const count=$("recruitQuestions").children.length;
- if(count>=5){status("O Discord permite até 5 perguntas por formulário.");return}
+ if(count>=15){status("O limite é de 15 perguntas por inscrição.");return}
  $("recruitQuestions").appendChild(questionRow({},count));
 };
 $("saveRecruitment").onclick=async()=>{
