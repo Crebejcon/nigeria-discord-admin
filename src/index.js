@@ -5,7 +5,7 @@ const path = require("path");
 const session = require("express-session");
 const {
   Client, GatewayIntentBits, PermissionFlagsBits, ChannelType,
-  Routes, REST, SlashCommandBuilder, EmbedBuilder, ActionRowBuilder, StringSelectMenuBuilder
+  Routes, REST, SlashCommandBuilder, EmbedBuilder, ActionRowBuilder, StringSelectMenuBuilder, ButtonBuilder, ButtonStyle
 } = require("discord.js");
 
 const required = ["DISCORD_TOKEN", "DISCORD_CLIENT_ID", "DISCORD_CLIENT_SECRET", "DISCORD_REDIRECT_URI", "SESSION_SECRET"];
@@ -410,10 +410,12 @@ client.on("interactionCreate", async interaction => {
     if (step + 1 < totalSteps) {
       recruitmentDrafts.set(key, draft);
       const next = step + 1;
-      const row = new ActionRowBuilder().addComponents({
-        type:2,style:1,label:"Continuar inscrição (" + (next + 1) + "/" + totalSteps + ")",
-        custom_id:"nigeria:recruitment:continue:" + next + ":" + token
-      });
+      const row = new ActionRowBuilder().addComponents(
+        new ButtonBuilder()
+          .setCustomId("nigeria:recruitment:continue:" + next + ":" + token)
+          .setStyle(ButtonStyle.Primary)
+          .setLabel("Continuar (" + (next + 1) + "/" + totalSteps + ")")
+      );
       return interaction.reply({content:"✅ Etapa " + (step + 1) + " de " + totalSteps + " concluída. Clique abaixo para responder às próximas perguntas.",components:[row],ephemeral:true});
     }
     await interaction.deferReply({ephemeral:true});
@@ -432,8 +434,8 @@ client.on("interactionCreate", async interaction => {
         embeds.push(embed);
       }
       const row = new ActionRowBuilder().addComponents(
-        {type:2,style:3,label:"Aprovar",custom_id:"nigeria:recruitment:approve:"+record.id},
-        {type:2,style:4,label:"Reprovar",custom_id:"nigeria:recruitment:reject:"+record.id}
+        new ButtonBuilder().setCustomId("nigeria:recruitment:approve:"+record.id).setStyle(ButtonStyle.Success).setLabel("Aprovar"),
+        new ButtonBuilder().setCustomId("nigeria:recruitment:reject:"+record.id).setStyle(ButtonStyle.Danger).setLabel("Reprovar")
       );
       for (let i = 0; i < embeds.length; i++) {
         await ch.send(withFlag({
@@ -543,7 +545,9 @@ async function publishRecruitmentPanel(guild, channelId) {
   }
   requireNigeriaBanner();
   const embed = new EmbedBuilder().setColor(0x168447).setTitle("🇳🇬 " + c.title).setDescription(c.description).setImage(`attachment://${NIGERIA_BANNER_NAME}`).setFooter({ text: "NIGÉRIA • CENTRAL DE RECRUTAMENTO" });
-  const row = new ActionRowBuilder().addComponents({ type: 2, style: 1, label: "📝 Iniciar inscrição", custom_id: "nigeria:recruitment:apply" });
+  const row = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId("nigeria:recruitment:apply").setStyle(ButtonStyle.Primary).setLabel("Iniciar inscrição")
+  );
   const msg = await channel.send({ embeds: [embed], components: [row], files: [{ attachment: NIGERIA_BANNER_PATH, name: NIGERIA_BANNER_NAME }] });
   await audit(guild, `Central de recrutamento publicada em #${channel.name}`);
   return { channel: channel.name, messageId: msg.id };
