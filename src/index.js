@@ -369,6 +369,17 @@ client.on("interactionCreate", async interaction => {
     } catch(e) { return interaction.editReply("❌ "+e.message); }
   }
 
+  if (interaction.isChatInputCommand() && interaction.commandName === "recrutamento") {
+    if (!interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
+      return interaction.reply({ content: "⛔ Este comando é exclusivo para administradores.", ephemeral: true });
+    }
+    try {
+      await publishRecruitmentPanel(interaction.guild, interaction.channelId);
+      return interaction.reply({ content: `✅ Painel de recrutamento publicado em <#${interaction.channelId}>.`, ephemeral: true });
+    } catch (e) {
+      return interaction.reply({ content: `❌ Não consegui publicar: ${e.message}`, ephemeral: true });
+    }
+  }
   if (interaction.isChatInputCommand() && interaction.commandName === "setorla") {
     if (!interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
       return interaction.reply({ content: "⛔ Este comando é exclusivo para administradores.", ephemeral: true });
@@ -406,6 +417,22 @@ client.on("interactionCreate", async interaction => {
 
 
 const MAX_RECRUITMENT_QUESTIONS = 5;
+async function publishRecruitmentPanel(guild, channelId) {
+  const c = await getRecruitmentConfig(guild);
+  if (!c.questions?.length) throw new Error("Configure e salve as perguntas no painel antes de publicar.");
+  const channel = await guild.channels.fetch(channelId);
+  if (!channel || !channel.isTextBased() || !channel.send) throw new Error("Use o comando em um canal de texto válido.");
+  const botMember = guild.members.me;
+  if (!botMember.permissionsIn(channel).has(["ViewChannel", "SendMessages", "EmbedLinks"])) {
+    throw new Error("O bot precisa de Ver canal, Enviar mensagens e Incorporar links nesse canal.");
+  }
+  const embed = new EmbedBuilder().setColor(0x168447).setTitle("🇳🇬 " + c.title).setDescription(c.description).setFooter({ text: "NIGÉRIA • CENTRAL DE RECRUTAMENTO" });
+  if (c.image) embed.setImage(c.image);
+  const row = new ActionRowBuilder().addComponents({ type: 2, style: 1, label: "📝 Iniciar inscrição", custom_id: "nigeria:recruitment:apply" });
+  const msg = await channel.send({ embeds: [embed], components: [row] });
+  await audit(guild, `Central de recrutamento publicada em #${channel.name}`);
+  return { channel: channel.name, messageId: msg.id };
+}
 async function getRecruitmentConfig(guild) {
   const rows = await store.allRecords(guild, "applications");
   const saved = rows.find(x => x.type === "recruitment_config");
@@ -431,31 +458,32 @@ app.put("/api/:guildId/recruitment/config", requireLogin, requireGuildAdmin, asy
 });
 app.post("/api/:guildId/recruitment/publish", requireLogin, requireGuildAdmin, async (req,res) => {
   try {
-    const c=await getRecruitmentConfig(req.guild);
-    if (!c.questions?.length) return res.status(400).json({error:"Configure e salve as perguntas antes de publicar."});
-    const embed=new EmbedBuilder().setColor(0x168447).setTitle("🇳🇬 "+c.title).setDescription(c.description).setFooter({text:"NIGÉRIA • CENTRAL DE RECRUTAMENTO"});
-    if(c.image) embed.setImage(c.image);
-    const row=new ActionRowBuilder().addComponents({type:2,style:1,label:"📝 Iniciar inscrição",custom_id:"nigeria:recruitment:apply"});
-    const msg=await req.guild.channels.fetch(req.body.channelId).then(ch=>ch.send({embeds:[embed],components:[row]}));
-    await audit(req.guild,"Central de recrutamento publicada");
-    res.json({ok:true,messageId:msg.id});
+    const result = await publishRecruitmentPanel(req.guild, req.body.channelId);
+    res.json({ok:true,...result});
   } catch(e) { res.status(400).json({error:e.message}); }
 });
 
 app.get("/health", (_req, res) => res.json({ ok: true }));
 client.once("ready", async () => {
   console.log(`Bot conectado como ${client.user.tag}`);
-  const command = new SlashCommandBuilder()
-    .setName("setorla")
-    .setDescription("Publica o painel de seleção de setores da Nigéria")
-    .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
-    .setDMPermission(false);
+  const commands = [
+    new SlashCommandBuilder()
+      .setName("setorla")
+      .setDescription("Publica o painel de seleção de setores da Nigéria")
+      .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
+      .setDMPermission(false),
+    new SlashCommandBuilder()
+      .setName("recrutamento")
+      .setDescription("Publica o painel de recrutamento personalizado da Nigéria")
+      .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
+      .setDMPermission(false)
+  ];
   for (const guild of client.guilds.cache.values()) {
     try {
       const existing = await client.application.commands.fetch({ guildId: guild.id });
-      const keep = existing.filter(c => c.name !== "setorla").map(c => c.toJSON());
-      await client.application.commands.set([...keep, command], guild.id);
-      console.log(`Comando /setorla registrado em ${guild.name}`);
+      const keep = existing.filter(c => !["setorla", "recrutamento"].includes(c.name)).map(c => c.toJSON());
+      await client.application.commands.set([...keep, ...commands], guild.id);
+      console.log(`Comandos /setorla e /recrutamento registrados em ${guild.name}`);
     } catch (e) { console.error(`Falha ao registrar /setorla em ${guild.id}:`, e.message); }
   }
 });
