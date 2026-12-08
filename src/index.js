@@ -329,7 +329,7 @@ client.once("ready", async () => {
   for (const guild of client.guilds.cache.values()) {
     try {
       const existing = await client.application.commands.fetch({ guildId: guild.id });
-      const keep = existing.filter(c => c.name !== "setorla").map(c => c);
+      const keep = existing.filter(c => c.name !== "setorla").map(c => c.toJSON());
       await client.application.commands.set([...keep, command], guild.id);
       console.log(`Comando /setorla registrado em ${guild.name}`);
     } catch (e) { console.error(`Falha ao registrar /setorla em ${guild.id}:`, e.message); }
