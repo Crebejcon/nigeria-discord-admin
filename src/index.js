@@ -75,12 +75,11 @@ async function requireGuildAdmin(req, res, next) {
   } catch (e) { res.status(e.status || 500).json({ error: e.status === 429 ? "O Discord limitou temporariamente as consultas. Aguarde e tente novamente." : e.message }); }
 }
 async function audit(guild, text) {
-  const id = process.env.LOG_CHANNEL_ID;
-  if (!id) return;
   try {
-    const ch = await guild.channels.fetch(id);
-    if (ch && ch.isTextBased()) await ch.send(withFlag({ content: `🛡️ **Painel Nigéria** — ${text}` }));
-  } catch {}
+    await store.addLogRecord(guild, { event:"Ação do painel", message:text }, "bot");
+  } catch (error) {
+    console.error("Falha ao salvar registro no painel administrativo:", error.message);
+  }
 }
 function cleanName(s) {
   return String(s || "").trim().replace(/\s+/g, "-").toLowerCase().slice(0, 90);
