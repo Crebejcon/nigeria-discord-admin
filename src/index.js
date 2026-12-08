@@ -488,16 +488,16 @@ client.on("interactionCreate", async interaction => {
     } catch(e) { return interaction.editReply(withFlag("❌ "+e.message)); }
   }
 
-  if (interaction.isChatInputCommand() && interaction.commandName === "equipebala") {
+  if (interaction.isChatInputCommand() && interaction.commandName === "equipebnc") {
     try {
       await interaction.deferReply({ ephemeral: true });
       if (!interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
         return interaction.editReply(withFlag("⛔ Este comando é exclusivo para administradores."));
       }
       await publishTeamBalaPanel(interaction.guild, interaction.channelId);
-      return interaction.editReply(withFlag(`✅ Painel da Equipe Bala publicado em <#${interaction.channelId}>.`));
+      return interaction.editReply(withFlag(`✅ Painel da Equipe BNC publicado em <#${interaction.channelId}>.`));
     } catch (e) {
-      console.error("[/equipebala] Erro ao publicar painel:", e);
+      console.error("[/equipebnc] Erro ao publicar painel:", e);
       if (interaction.deferred || interaction.replied) return interaction.editReply(withFlag(`❌ Não consegui publicar: ${e.message}`)).catch(() => {});
       return interaction.reply(withFlag({ content: `❌ Não consegui publicar: ${e.message}`, ephemeral: true })).catch(() => {});
     }
@@ -524,13 +524,26 @@ client.on("interactionCreate", async interaction => {
       return interaction.reply(withFlag({ content: `❌ Não consegui publicar: ${e.message}`, ephemeral: true }));
     }
   }
-  if (interaction.isButton() && interaction.customId === "nigeria:equipe-bala:start") {
+  if (interaction.isButton() && interaction.customId === "nigeria:equipe-bnc:start") {
+    const menu = new StringSelectMenuBuilder()
+      .setCustomId("nigeria:equipe-bnc:choose")
+      .setPlaceholder("Selecione a equipe para se candidatar")
+      .addOptions(
+        { label: "EQUIPE BALA", value: "bala", description: "Candidatura para a Equipe Bala", emoji: "💀" },
+        { label: "EQUIPE FUGA", value: "fuga", description: "Candidatura para a Equipe Fuga", emoji: "🚗" }
+      );
+    return interaction.reply({ content: "🎯 **Qual equipe deseja escolher?**", components: [new ActionRowBuilder().addComponents(menu)], ephemeral: true });
+  }
+  if (interaction.isStringSelectMenu() && interaction.customId === "nigeria:equipe-bnc:choose") {
+    const team = interaction.values[0];
+    if (!["bala", "fuga"].includes(team)) return interaction.reply({ content: "❌ Equipe inválida.", ephemeral: true });
     const ModalBuilder = require("discord.js").ModalBuilder;
     const TextInputBuilder = require("discord.js").TextInputBuilder;
-    const modal = new ModalBuilder().setCustomId("nigeria:equipe-bala:apply").setTitle("Candidatura • Equipe Bala");
+    const teamName = team === "bala" ? "Equipe Bala" : "Equipe Fuga";
+    const modal = new ModalBuilder().setCustomId("nigeria:equipe-bnc:apply:" + team).setTitle("Candidatura • " + teamName);
     modal.addComponents(
       new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("pvp_experience").setLabel("Experiência em PvP/P1").setPlaceholder("Informe sua experiência em PvP/P1").setStyle(2).setRequired(true).setMaxLength(1000)),
-      new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("pvp_availability_reason").setLabel("Disponibilidade e motivo").setPlaceholder("Disponibilidade e por que deseja entrar na equipe de PvP").setStyle(2).setRequired(true).setMaxLength(1000))
+      new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("pvp_availability_reason").setLabel("Disponibilidade e motivo").setPlaceholder("Disponibilidade e por que deseja entrar na equipe").setStyle(2).setRequired(true).setMaxLength(1000))
     );
     return interaction.showModal(modal);
   }
@@ -544,12 +557,15 @@ client.on("interactionCreate", async interaction => {
     );
     return interaction.showModal(modal);
   }
-  if (interaction.isModalSubmit() && interaction.customId === "nigeria:equipe-bala:apply") {
+  if (interaction.isModalSubmit() && (interaction.customId === "nigeria:equipe-bala:apply" || interaction.customId.startsWith("nigeria:equipe-bnc:apply:"))) {
     await interaction.deferReply({ ephemeral: true });
     try {
       const guild = interaction.guild;
       const member = await guild.members.fetch(interaction.user.id);
-      const existing = guild.channels.cache.find(ch => ch.type === ChannelType.GuildText && ch.topic === "nigeria:equipe-bala:" + interaction.user.id);
+      const teamKey = interaction.customId.startsWith("nigeria:equipe-bnc:apply:") ? interaction.customId.split(":").pop() : "bala";
+      const teamName = teamKey === "fuga" ? "Equipe Fuga" : "Equipe Bala";
+      const teamSlug = teamKey === "fuga" ? "equipe-fuga" : "equipe-bala";
+      const existing = guild.channels.cache.find(ch => ch.type === ChannelType.GuildText && ch.topic === "nigeria:" + teamSlug + ":" + interaction.user.id);
       if (existing) return interaction.editReply({ content: "Você já possui uma candidatura aberta: " + existing.toString() });
       const gifPath = path.join(__dirname, "..", "public", "equipe-bala.gif");
       if (!fs.existsSync(gifPath)) throw new Error("O GIF da equipe ainda não foi enviado para o projeto.");
@@ -560,15 +576,15 @@ client.on("interactionCreate", async interaction => {
         ...guild.roles.cache.filter(role => role.id !== guild.roles.everyone.id && (role.permissions.has(PermissionFlagsBits.Administrator) || role.permissions.has(PermissionFlagsBits.ManageChannels))).map(role => ({ id: role.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] })),
         { id: client.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.AttachFiles, PermissionFlagsBits.ManageChannels] }
       ];
-      const ticket = await guild.channels.create({ name: "equipe-bala-" + safeName, type: ChannelType.GuildText, parent: interaction.channel?.parentId || undefined, topic: "nigeria:equipe-bala:" + interaction.user.id, permissionOverwrites: overwrites, reason: "Candidatura para a equipe PvP e P1" });
+      const ticket = await guild.channels.create({ name: teamSlug + "-" + safeName, type: ChannelType.GuildText, parent: interaction.channel?.parentId || undefined, topic: "nigeria:" + teamSlug + ":" + interaction.user.id, permissionOverwrites: overwrites, reason: "Candidatura para " + teamName });
       const answers = [
         { name: "Informe sua experiência em PvP/P1", value: interaction.fields.getTextInputValue("pvp_experience").slice(0, 1024) },
-        { name: "Disponibilidade e por que deseja entrar na equipe de PvP", value: interaction.fields.getTextInputValue("pvp_availability_reason").slice(0, 1024) }
+        { name: "Disponibilidade e por que deseja entrar na equipe", value: interaction.fields.getTextInputValue("pvp_availability_reason").slice(0, 1024) }
       ];
-      const embed = new EmbedBuilder().setColor(0xc7a64b).setTitle("🎯 CANDIDATURA — EQUIPE BALA").setDescription("Olá, " + member.toString() + "! Sua candidatura para a equipe **PvP e P1** foi recebida.").addFields(answers).setImage("attachment://equipe-bala.gif").setFooter({ text: "NIGÉRIA • RECRUTAMENTO DA EQUIPE BALA" });
+      const embed = new EmbedBuilder().setColor(0xc7a64b).setTitle("🎯 CANDIDATURA — " + teamName.toUpperCase()).setDescription("Olá, " + member.toString() + "! Sua candidatura para **" + teamName + "** foi recebida.").addFields(answers).setImage("attachment://equipe-bala.gif").setFooter({ text: "NIGÉRIA • RECRUTAMENTO DA EQUIPE BALA" });
       const closeRow = new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("nigeria:equipe-bala:close").setStyle(ButtonStyle.Danger).setLabel("Fechar candidatura"));
       await ticket.send({ content: member.toString(), embeds: [embed], components: [closeRow], files: [{ attachment: gifPath, name: "equipe-bala.gif" }], allowedMentions: { users: [member.id] } });
-      await audit(guild, member.user.username + " enviou candidatura para Equipe Bala (PvP/P1)");
+      await audit(guild, member.user.username + " enviou candidatura para " + teamName);
       return interaction.editReply({ content: "✅ Sua candidatura foi enviada! A equipe responsável vai analisar suas respostas: " + ticket.toString() });
     } catch (e) { return interaction.editReply({ content: "❌ Não consegui enviar sua candidatura: " + e.message }); }
   }
@@ -620,13 +636,13 @@ async function publishTeamBalaPanel(guild, channelId) {
   if (!fs.existsSync(gifPath)) throw new Error("Envie public/equipe-bala.gif ao GitHub antes de publicar.");
   const embed = new EmbedBuilder()
     .setColor(0xc7a64b)
-    .setTitle("🎯 RECRUTAMENTO — EQUIPE BALA")
-    .setDescription("Está interessado em fazer parte da **Equipe Bala da Nigéria**?\n\nEstamos recrutando jogadores para **PvP e P1**.\n\nClique no botão abaixo para iniciar sua candidatura e responder às duas perguntas. A liderança analisará suas respostas.")
+    .setTitle("🎯 RECRUTAMENTO — EQUIPE BNC")
+    .setDescription("Está interessado em fazer parte de uma das equipes da **Nigéria**?\n\nEstamos recrutando jogadores para **PvP e P1** nas equipes Bala e Fuga.\n\nClique no botão abaixo, escolha sua equipe e responda às duas perguntas. A liderança analisará sua candidatura.")
     .setImage("attachment://equipe-bala.gif")
-    .setFooter({ text: "NIGÉRIA • RECRUTAMENTO EQUIPE BALA" });
-  const row = new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("nigeria:equipe-bala:start").setStyle(ButtonStyle.Success).setLabel("Candidatar-se à Equipe Bala").setEmoji("🎯"));
+    .setFooter({ text: "NIGÉRIA • RECRUTAMENTO EQUIPE BNC" });
+  const row = new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("nigeria:equipe-bnc:start").setStyle(ButtonStyle.Success).setLabel("Selecionar equipe").setEmoji("🎯"));
   await channel.send({ embeds: [embed], components: [row], files: [{ attachment: gifPath, name: "equipe-bala.gif" }] });
-  await audit(guild, "Painel de recrutamento da Equipe Bala publicado em #" + channel.name);
+  await audit(guild, "Painel de recrutamento da Equipe BNC publicado em #" + channel.name);
   return channel;
 }
 async function publishRecruitmentPanel(guild, channelId) {
@@ -700,17 +716,17 @@ client.once("ready", async () => {
       .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
       .setDMPermission(false),
     new SlashCommandBuilder()
-      .setName("equipebala")
-      .setDescription("Publica o painel de candidatura da Equipe Bala (PvP e P1)")
+      .setName("equipebnc")
+      .setDescription("Publica o painel de candidatura da Equipe BNC")
       .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
       .setDMPermission(false)
   ];
   for (const guild of client.guilds.cache.values()) {
     try {
       const existing = await client.application.commands.fetch({ guildId: guild.id });
-      const keep = existing.filter(c => !["setorla", "recrutamento", "equipebala"].includes(c.name)).map(c => c.toJSON());
+      const keep = existing.filter(c => !["setorla", "recrutamento", "equipebala", "equipebnc"].includes(c.name)).map(c => c.toJSON());
       await client.application.commands.set([...keep, ...commands], guild.id);
-      console.log(`Comandos /setorla, /recrutamento e /equipebala registrados em ${guild.name}`);
+      console.log(`Comandos /setorla, /recrutamento e /equipebnc registrados em ${guild.name}`);
     } catch (e) { console.error(`Falha ao registrar /setorla em ${guild.id}:`, e.message); }
   }
 });
