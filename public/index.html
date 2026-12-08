@@ -10,9 +10,48 @@
 <main>
 <section id="login" class="panel hidden"><h1>Painel da Nigéria</h1><p>Entre com sua conta Discord que tenha permissão de Administrador ou Gerenciar servidor.</p><a class="button" href="/login">Entrar com Discord</a></section>
 <section id="app" class="hidden">
-<div class="welcome"><div><p class="eyebrow">CONTROLE DO SERVIDOR</p><h1 id="guildTitle">Selecione o servidor</h1></div><button id="logout" class="secondary">Sair</button></div>
-<div class="panel serverpick"><label>Servidor autorizado<select id="guildSelect"></select></label><button id="refresh" class="secondary">Atualizar dados</button></div>
-<div class="panel section-picker"><label for="sectionSelect">Abrir área</label><select id="sectionSelect"><option value="channels">Canais</option><option value="roles">Cargos</option><option value="announce">Avisos</option><option value="members">Membros</option><option value="warnings">Moderação</option><option value="departments">Departamentos</option><option value="sectors">Setores</option><option value="recruitment">Recrutamento</option><option value="applications">Registros</option><option value="actions">Escalações</option><option value="logs">Logs</option></select></div>
+<div class="dashboard-shell">
+<aside class="sidebar">
+  <div class="side-brand"><span class="crest">N</span><div><b>NIGÉRIA</b><small>ADMINISTRAÇÃO</small></div></div>
+  <div class="side-server"><small>SERVIDOR ATUAL</small><select id="guildSelect"></select></div>
+  <nav class="side-nav" aria-label="Navegação do painel">
+    <button class="side-link active" data-section="dashboard">⌂ <span>Dashboard</span></button>
+    <div class="nav-caption">GERENCIAR SERVIDOR</div>
+    <button class="side-link" data-section="channels">▤ <span>Canais</span></button>
+    <button class="side-link" data-section="roles">♙ <span>Cargos</span></button>
+    <button class="side-link" data-section="members">♧ <span>Membros</span></button>
+    <button class="side-link" data-section="announce">▣ <span>Avisos</span></button>
+    <div class="nav-caption">SISTEMAS</div>
+    <button class="side-link" data-section="warnings">⚑ <span>Moderação</span></button>
+    <button class="side-link" data-section="sectors">◈ <span>Setores</span></button>
+    <button class="side-link" data-section="recruitment">✉ <span>Recrutamento</span></button>
+    <button class="side-link" data-section="applications">▣ <span>Registros</span></button>
+    <button class="side-link" data-section="departments">♧ <span>Departamentos</span></button>
+    <button class="side-link" data-section="actions">⚔ <span>Escalações</span></button>
+    <button class="side-link" data-section="logs">☷ <span>Logs</span></button>
+  </nav>
+  <div class="side-bottom"><button id="logout" class="side-logout">↪ Sair da conta</button></div>
+</aside>
+<div class="workspace">
+<div class="topbar"><div id="user"></div><button id="refresh" class="secondary">↻ Atualizar</button></div>
+<div class="welcome"><div><p class="eyebrow">CONTROLE DO SERVIDOR</p><h1 id="guildTitle">Selecione o servidor</h1></div></div>
+<section id="dashboard" class="tabpage dashboard-page">
+  <h2>Painel de Controle</h2><p class="dash-subtitle">Visão geral dos sistemas do servidor Nigéria</p>
+  <div class="stats-grid">
+    <div class="stat-card"><strong id="statChannels">0</strong><span>CANAIS</span></div>
+    <div class="stat-card"><strong id="statRoles">0</strong><span>CARGOS</span></div>
+    <div class="stat-card"><strong id="statMembers">0</strong><span>MEMBROS</span></div>
+    <div class="stat-card"><strong id="statApplications">0</strong><span>RECRUTAMENTOS</span></div>
+  </div>
+  <div class="feature-grid">
+    <button class="feature-card" data-section="channels"><span class="feature-icon">▤</span><b>Organização de canais</b><small>Crie, renomeie e organize canais do servidor.</small><em>Acessar →</em></button>
+    <button class="feature-card" data-section="roles"><span class="feature-icon">♙</span><b>Sistema de cargos</b><small>Gerencie os cargos e permissões da comunidade.</small><em>Acessar →</em></button>
+    <button class="feature-card" data-section="recruitment"><span class="feature-icon">✉</span><b>Sistema de recrutamento</b><small>Configure perguntas, inscrições e aprovações.</small><em>Acessar →</em></button>
+    <button class="feature-card" data-section="sectors"><span class="feature-icon">◈</span><b>Sistema de setores</b><small>Publique o painel e configure cargos automáticos.</small><em>Acessar →</em></button>
+    <button class="feature-card" data-section="warnings"><span class="feature-icon">⚑</span><b>Moderação</b><small>Consulte e registre advertências e ocorrências.</small><em>Acessar →</em></button>
+    <button class="feature-card" data-section="logs"><span class="feature-icon">☷</span><b>Histórico de atividades</b><small>Veja os registros administrativos do bot.</small><em>Acessar →</em></button>
+  </div>
+</section>
 <section id="channels" class="panel tabpage">
 <h2>Organização de canais</h2>
 <div class="formrow"><input id="channelName" placeholder="Nome do canal/categoria"><select id="channelKind"><option value="text">Texto</option><option value="voice">Voz</option><option value="category">Categoria</option></select><button id="createChannel">Criar</button></div>
@@ -55,6 +94,7 @@
 <section id="actions" class="panel tabpage hidden"><h2>Escalação de ações</h2><div class="formrow"><input id="actionName" placeholder="Nome da escalação"><input id="actionDate" placeholder="Data e horário"><input id="actionSlots" placeholder="Vagas totais"><input id="actionEquip" placeholder="Requisitos"><input id="actionRoles" placeholder="Funções (Frente, Piloto...)"><input id="actionConfirmed" placeholder="Confirmados"><input id="actionReserves" placeholder="Reservas"><button id="addAction">Criar</button></div><div id="actionList" class="items"></div></section>
 <section id="logs" class="panel tabpage hidden"><h2>Histórico de atividades</h2><div id="logList" class="items"></div></section>
 <p id="status" role="status"></p>
+</div></div>
 </section>
 </main>
 <footer>Use somente em servidores que você administra. Ações de exclusão exigem confirmação.</footer>
