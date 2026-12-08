@@ -488,12 +488,18 @@ client.on("interactionCreate", async interaction => {
   }
 
   if (interaction.isChatInputCommand() && interaction.commandName === "equipebala") {
-    if (!interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) return interaction.reply(withFlag({ content: "⛔ Este comando é exclusivo para administradores.", ephemeral: true }));
-    await interaction.deferReply({ ephemeral: true });
     try {
+      await interaction.deferReply({ ephemeral: true });
+      if (!interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
+        return interaction.editReply(withFlag("⛔ Este comando é exclusivo para administradores."));
+      }
       await publishTeamBalaPanel(interaction.guild, interaction.channelId);
-      return interaction.editReply(withFlag({ content: `✅ Painel da Equipe Bala publicado em <#${interaction.channelId}>.` }));
-    } catch (e) { return interaction.editReply(withFlag({ content: `❌ Não consegui publicar: ${e.message}` })); }
+      return interaction.editReply(withFlag(`✅ Painel da Equipe Bala publicado em <#${interaction.channelId}>.`));
+    } catch (e) {
+      console.error("[/equipebala] Erro ao publicar painel:", e);
+      if (interaction.deferred || interaction.replied) return interaction.editReply(withFlag(`❌ Não consegui publicar: ${e.message}`)).catch(() => {});
+      return interaction.reply(withFlag({ content: `❌ Não consegui publicar: ${e.message}`, ephemeral: true })).catch(() => {});
+    }
   }
   if (interaction.isChatInputCommand() && interaction.commandName === "recrutamento") {
     if (!interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
