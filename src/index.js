@@ -3,7 +3,7 @@ const express = require("express");
 const session = require("express-session");
 const {
   Client, GatewayIntentBits, PermissionFlagsBits, ChannelType,
-  Routes, REST
+  Routes, REST, SlashCommandBuilder, EmbedBuilder, ActionRowBuilder, StringSelectMenuBuilder
 } = require("discord.js");
 
 const required = ["DISCORD_TOKEN", "DISCORD_CLIENT_ID", "DISCORD_CLIENT_SECRET", "DISCORD_REDIRECT_URI", "SESSION_SECRET"];
@@ -242,8 +242,99 @@ app.delete("/api/:guildId/data/:kind/:id", requireLogin, requireGuildAdmin, asyn
   } catch(e) { res.status(400).json({error:e.message}); }
 });
 
+
+const SECTORS = [
+  { key: "inteligencia", name: "Inteligência e Gestão", emoji: "🧠", description: "Responsável por organizar informações, supervisionar decisões e garantir a gestão estratégica da Nigéria." },
+  { key: "recursos", name: "Recursos e Patrimônio", emoji: "💰", description: "Responsável por controlar e administrar os recursos, materiais, veículos e bens pertencentes à Nigéria." },
+  { key: "desenvolvimento", name: "Desenvolvimento Humano", emoji: "👥", description: "Responsável pelo recrutamento, integração, orientação e desenvolvimento dos membros da Nigéria." },
+  { key: "operacoes", name: "Operações e Coordenação", emoji: "📋", description: "Coordena as atividades, organiza os setores e acompanha as demandas internas da Nigéria." }
+];
+const SECTOR_IMAGE = "https://raw.githubusercontent.com/Crebejcon/nigeria-discord-admin/main/public/nigeria-crest.svg";
+function sectorPanelPayload() {
+  const embed = new EmbedBuilder()
+    .setColor(0x168447)
+    .setTitle("📋 SELECIONE SEU SETOR — NIGÉRIA 🇳🇬")
+    .setDescription("🇳🇬 **SETORES OFICIAIS — NIGÉRIA**\n\nEscolha um dos 4 departamentos disponíveis de acordo com seu interesse. Após a seleção, seu cargo será atribuído automaticamente.\n\n📌 **Escolha com responsabilidade!**\n\n💠 **Departamentos disponíveis**\n\n" + SECTORS.map(s => `${s.emoji} **${s.name}**\n${s.description}`).join("\n\n"))
+    .setThumbnail(SECTOR_IMAGE)
+    .setImage(SECTOR_IMAGE)
+    .setFooter({ text: "NIGÉRIA • CENTRAL DE SETORES" });
+  const menu = new StringSelectMenuBuilder()
+    .setCustomId("nigeria:sector")
+    .setPlaceholder("Selecione uma opção...")
+    .setMinValues(1).setMaxValues(1)
+    .addOptions(SECTORS.map(s => ({ label: s.name, value: s.key, description: s.description.slice(0, 100), emoji: s.emoji })));
+  return { embeds: [embed], components: [new ActionRowBuilder().addComponents(menu)] };
+}
+async function publishSectorPanel(guild, channelId) {
+  const channel = await guild.channels.fetch(channelId);
+  if (!channel || !channel.isTextBased() || !channel.send) throw new Error("Escolha um canal de texto válido.");
+  const botMember = guild.members.me;
+  if (!botMember.permissionsIn(channel).has(["ViewChannel", "SendMessages", "EmbedLinks"])) throw new Error("O bot precisa de Ver canal, Enviar mensagens e Incorporar links nesse canal.");
+  const message = await channel.send(sectorPanelPayload());
+  return { channel: channel.name, messageId: message.id };
+}
+
+app.post("/api/:guildId/sectors/publish", requireLogin, requireGuildAdmin, async (req, res) => {
+  try {
+    const result = await publishSectorPanel(req.guild, req.body.channelId);
+    await audit(req.guild, `Painel de setores publicado em #${result.channel}`);
+    res.json({ ok: true, ...result });
+  } catch (e) { res.status(400).json({ error: e.message }); }
+});
+
+client.on("interactionCreate", async interaction => {
+  if (interaction.isChatInputCommand() && interaction.commandName === "setorla") {
+    if (!interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
+      return interaction.reply({ content: "⛔ Este comando é exclusivo para administradores.", ephemeral: true });
+    }
+    try {
+      const result = await publishSectorPanel(interaction.guild, interaction.channelId);
+      return interaction.reply({ content: `✅ Painel de setores publicado em <#${interaction.channelId}>.`, ephemeral: true });
+    } catch (e) {
+      return interaction.reply({ content: `❌ Não consegui publicar: ${e.message}`, ephemeral: true });
+    }
+  }
+  if (interaction.isStringSelectMenu() && interaction.customId === "nigeria:sector") {
+    const selected = SECTORS.find(s => s.key === interaction.values[0]);
+    if (!selected || !interaction.guild || !interaction.member) return;
+    await interaction.deferReply({ ephemeral: true });
+    try {
+      const guild = interaction.guild;
+      const member = await guild.members.fetch(interaction.user.id);
+      const allRoles = await guild.roles.fetch();
+      const sectorRoles = SECTORS.map(s => ({ sector: s, role: allRoles.find(r => r.name === s.name) }));
+      const missing = sectorRoles.find(x => !x.role);
+      if (missing) throw new Error(`O cargo "${missing.sector.name}" ainda não existe no servidor. Crie-o com esse nome exato e tente novamente.`);
+      const chosen = sectorRoles.find(x => x.sector.key === selected.key).role;
+      if (!chosen.editable) throw new Error(`Não consigo gerenciar o cargo "${chosen.name}". Mova o cargo do bot acima dos cargos dos setores e confira a permissão Gerenciar cargos.`);
+      const remove = sectorRoles.map(x => x.role).filter(r => r.id !== chosen.id && member.roles.cache.has(r.id));
+      if (remove.length) await member.roles.remove(remove, "Atualização da seleção de setor da Nigéria");
+      if (!member.roles.cache.has(chosen.id)) await member.roles.add(chosen, "Seleção de setor da Nigéria");
+      await interaction.editReply(`✅ Você agora faz parte de **${selected.name}**. Seu cargo foi atualizado automaticamente.`);
+      await audit(guild, `<@${member.id}> selecionou o setor ${selected.name}`);
+    } catch (e) {
+      await interaction.editReply(`❌ ${e.message}`);
+    }
+  }
+});
+
 app.get("/health", (_req, res) => res.json({ ok: true }));
-client.once("ready", () => console.log(`Bot conectado como ${client.user.tag}`));
+client.once("ready", async () => {
+  console.log(`Bot conectado como ${client.user.tag}`);
+  const command = new SlashCommandBuilder()
+    .setName("setorla")
+    .setDescription("Publica o painel de seleção de setores da Nigéria")
+    .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
+    .setDMPermission(false);
+  for (const guild of client.guilds.cache.values()) {
+    try {
+      const existing = await client.application.commands.fetch({ guildId: guild.id });
+      const keep = existing.filter(c => c.name !== "setorla").map(c => c);
+      await client.application.commands.set([...keep, command], guild.id);
+      console.log(`Comando /setorla registrado em ${guild.name}`);
+    } catch (e) { console.error(`Falha ao registrar /setorla em ${guild.id}:`, e.message); }
+  }
+});
 client.login(process.env.DISCORD_TOKEN);
 const port = process.env.PORT || 3000;
 app.listen(port, () => console.log(`Painel disponível na porta ${port}`));
