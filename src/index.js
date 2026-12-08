@@ -525,6 +525,8 @@ client.on("interactionCreate", async interaction => {
     }
   }
   if (interaction.isButton() && interaction.customId === "nigeria:equipe-bnc:start") {
+    // Confirma a interação imediatamente para evitar o timeout de 3 segundos do Discord.
+    await interaction.deferReply({ ephemeral: true });
     const menu = new StringSelectMenuBuilder()
       .setCustomId("nigeria:equipe-bnc:choose")
       .setPlaceholder("Selecione a equipe para se candidatar")
@@ -532,11 +534,13 @@ client.on("interactionCreate", async interaction => {
         { label: "EQUIPE BALA", value: "bala", description: "Candidatura para a Equipe Bala", emoji: "💀" },
         { label: "EQUIPE FUGA", value: "fuga", description: "Candidatura para a Equipe Fuga", emoji: "🚗" }
       );
-    return interaction.reply({ content: "🎯 **Qual equipe deseja escolher?**", components: [new ActionRowBuilder().addComponents(menu)], ephemeral: true });
+    return interaction.editReply({ content: "🎯 **Qual equipe deseja escolher?**", components: [new ActionRowBuilder().addComponents(menu)] });
   }
   if (interaction.isStringSelectMenu() && interaction.customId === "nigeria:equipe-bnc:choose") {
     const team = interaction.values[0];
-    if (!["bala", "fuga"].includes(team)) return interaction.reply({ content: "❌ Equipe inválida.", ephemeral: true });
+    if (!["bala", "fuga"].includes(team)) {
+      return interaction.reply({ content: "❌ Equipe inválida.", ephemeral: true });
+    }
     const ModalBuilder = require("discord.js").ModalBuilder;
     const TextInputBuilder = require("discord.js").TextInputBuilder;
     const teamName = team === "bala" ? "Equipe Bala" : "Equipe Fuga";
