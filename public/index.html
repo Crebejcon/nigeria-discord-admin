@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nigéria | Central de Administração</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header><div class="brand"><span class="crest">N</span><div><b>NIGÉRIA</b><small>CENTRAL DE ADMINISTRAÇÃO</small></div></div><div id="user"></div></header>
+<main>
+<section id="login" class="panel hidden"><h1>Painel da Nigéria</h1><p>Entre com sua conta Discord que tenha permissão de Administrador ou Gerenciar servidor.</p><a class="button" href="/login">Entrar com Discord</a></section>
+<section id="app" class="hidden">
+<div class="welcome"><div><p class="eyebrow">CONTROLE DO SERVIDOR</p><h1 id="guildTitle">Selecione o servidor</h1></div><button id="logout" class="secondary">Sair</button></div>
+<div class="panel serverpick"><label>Servidor autorizado<select id="guildSelect"></select></label><button id="refresh" class="secondary">Atualizar dados</button></div>
+<nav><button class="tab active" data-tab="channels">Canais</button><button class="tab" data-tab="roles">Cargos</button><button class="tab" data-tab="announce">Avisos</button></nav>
+<section id="channels" class="panel tabpage">
+<h2>Organização de canais</h2>
+<div class="formrow"><input id="channelName" placeholder="Nome do canal/categoria"><select id="channelKind"><option value="text">Texto</option><option value="voice">Voz</option><option value="category">Categoria</option></select><button id="createChannel">Criar</button></div>
+<div id="channelList" class="items"></div>
+</section>
+<section id="roles" class="panel tabpage hidden">
+<h2>Cargos</h2><div class="formrow"><input id="roleName" placeholder="Nome do novo cargo"><button id="createRole">Criar cargo</button></div><div id="roleList" class="items"></div>
+</section>
+<section id="announce" class="panel tabpage hidden">
+<h2>Publicar aviso</h2><label>Canal<select id="announceChannel"></select></label><label>Mensagem<textarea id="announceMessage" rows="5" placeholder="Escreva o aviso..."></textarea></label><button id="sendAnnouncement">Publicar aviso</button>
+</section>
+<p id="status" role="status"></p>
+</section>
+</main>
+<footer>Use somente em servidores que você administra. Ações de exclusão exigem confirmação.</footer>
+<script src="/app.js"></script>
+</body></html>
