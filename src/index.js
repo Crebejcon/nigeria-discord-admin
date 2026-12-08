@@ -494,7 +494,7 @@ client.on("interactionCreate", async interaction => {
       if (!interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
         return interaction.editReply(withFlag("⛔ Este comando é exclusivo para administradores."));
       }
-      await publishTeamBalaPanel(interaction.guild, interaction.channelId);
+      await publishTeamBalaPanel(interaction.guild, interaction.channelId, interaction.channel);
       return interaction.editReply(withFlag(`✅ Painel da Equipe BNC publicado em <#${interaction.channelId}>.`));
     } catch (e) {
       console.error("[/equipebnc] Erro ao publicar painel:", e);
@@ -629,9 +629,34 @@ client.on("interactionCreate", async interaction => {
 
 
 const MAX_RECRUITMENT_QUESTIONS = 15;
-async function publishTeamBalaPanel(guild, channelId) {
-  const channel = await guild.channels.fetch(channelId);
+async function publishTeamBalaPanel(guild, channelId, invokingChannel = null) {
+  const channel = invokingChannel || await guild.channels.fetch(channelId);
   if (!channel?.isTextBased() || !channel.send) throw new Error("Canal inválido para publicar o painel.");
+  const botMember = guild.members.me || await guild.members.fetch(client.user.id);
+  let botPermissions = channel.permissionsFor(botMember);
+  const requiredPermissions = [
+    PermissionFlagsBits.ViewChannel,
+    PermissionFlagsBits.SendMessages,
+    PermissionFlagsBits.EmbedLinks,
+    PermissionFlagsBits.AttachFiles,
+    PermissionFlagsBits.ReadMessageHistory
+  ];
+  if (!botPermissions || !requiredPermissions.every(permission => botPermissions.has(permission))) {
+    if (!botPermissions?.has(PermissionFlagsBits.ManageChannels)) {
+      throw new Error("O bot não tem acesso a este canal privado. Dê ao cargo do bot as permissões Ver canal, Enviar mensagens, Inserir links e Anexar arquivos, ou permita Gerenciar canais para que ele ajuste o acesso.");
+    }
+    await channel.permissionOverwrites.edit(botMember, {
+      ViewChannel: true,
+      SendMessages: true,
+      EmbedLinks: true,
+      AttachFiles: true,
+      ReadMessageHistory: true
+    }, { reason: "Permitir ao bot publicar o painel de recrutamento BNC" });
+    botPermissions = channel.permissionsFor(botMember);
+    if (!requiredPermissions.every(permission => botPermissions?.has(permission))) {
+      throw new Error("Não foi possível conceder ao bot as permissões necessárias neste canal.");
+    }
+  }
   const gifPath = path.join(__dirname, "..", "public", "equipe-bala.gif");
   if (!fs.existsSync(gifPath)) throw new Error("Envie public/equipe-bala.gif ao GitHub antes de publicar.");
   const embed = new EmbedBuilder()
