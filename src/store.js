@@ -50,4 +50,12 @@ async function removeRecord(guild, kind, id, actor) {
   await msg.delete();
   await ch.send({content:PREFIX+Buffer.from(JSON.stringify({id:require("crypto").randomUUID(),kind:"logs",event:"Registro removido",area:kind,recordId:id,createdAt:new Date().toISOString(),createdBy:actor})).toString("base64")});
 }
-module.exports = { allRecords, addRecord, removeRecord };
+async function addLogRecord(guild, data, actor = "bot") {
+  const ch = await getDataChannel(guild);
+  const record = { id: require("crypto").randomUUID(), kind:"logs", ...data, createdAt:new Date().toISOString(), createdBy:actor };
+  const payload = PREFIX + Buffer.from(JSON.stringify(record)).toString("base64");
+  if (payload.length > 1900) throw new Error("Registro de log muito longo.");
+  await ch.send({ content:payload, allowedMentions:{parse:[]} });
+  return record;
+}
+module.exports = { allRecords, addRecord, removeRecord, addLogRecord };
