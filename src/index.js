@@ -258,10 +258,15 @@ async function getSectorConfig(guild) {
 function sectorPanelPayload(config) {
   const configured = SECTORS.filter(s => config.roleIds?.[s.key]);
   if (!configured.length) throw new Error("Selecione e salve pelo menos um cargo para os setores no painel administrativo.");
+  const description = [
+    "🇳🇬 **SETORES OFICIAIS — NIGÉRIA**",
+    "Escolha abaixo o departamento desejado. O cargo correspondente será atribuído automaticamente.",
+    ...configured.map(s => `${s.emoji} **${s.name}**\n${s.description}`)
+  ].join("\n\n");
   const embed = new EmbedBuilder()
     .setColor(0x168447)
-    .setTitle("🇳🇬 SELECIONE SEU SETOR — NIGÉRIA")
-    .setDescription("🇳🇬 **SETORES OFICIAIS — NIGÉRIA**\\n\\nEscolha o departamento desejado. Seu cargo será atribuído automaticamente após a seleção.\\n\\n" + configured.map(s => `${s.emoji} **${s.name}**\\n${s.description}`).join("\\n\\n"))
+    .setTitle("🇳🇬 CENTRAL DE SETORES")
+    .setDescription(description)
     .setImage(SECTOR_IMAGE)
     .setFooter({ text: "NIGÉRIA • CENTRAL DE SETORES" });
   const menu = new StringSelectMenuBuilder()
