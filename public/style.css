@@ -2,3 +2,62 @@
 nav{flex-wrap:wrap}.tab{font-size:12px;padding:9px 11px}.formrow input{min-width:130px}button:disabled{opacity:.4;cursor:not-allowed}
 
 .section-picker{display:flex;align-items:center;gap:14px;padding:12px 16px}.section-picker label{margin:0;white-space:nowrap}.section-picker select{max-width:360px}@media(max-width:600px){.section-picker{align-items:stretch;flex-direction:column;gap:6px}.section-picker select{max-width:none}}
+
+/* Nigéria Admin — dashboard preto e dourado */
+:root{color-scheme:dark;--gold:#d4af55;--gold2:#f0d98c;--black:#090909;--surface:#111111;--surface2:#171717;--line:#29251a;--muted:#aaa397}
+body{background:var(--black);color:#f4f0e6}
+header{display:none}
+main{max-width:none;margin:0;padding:0}
+#app{min-height:100vh}
+.dashboard-shell{display:grid;grid-template-columns:252px minmax(0,1fr);min-height:100vh}
+.sidebar{background:#0d0d0d;border-right:1px solid var(--line);padding:20px 14px;display:flex;flex-direction:column;min-height:100vh}
+.side-brand{display:flex;align-items:center;gap:11px;padding:4px 8px 22px;border-bottom:1px solid var(--line)}
+.side-brand b{letter-spacing:2px;color:var(--gold2);font-size:15px}
+.side-brand small{display:block;color:#928a78;font-size:9px;letter-spacing:1.4px;margin-top:3px}
+.side-brand .crest{border-color:var(--gold);color:var(--gold2);background:#18150d}
+.side-server{margin:18px 0 14px;padding:10px;background:#15130e;border:1px solid #3b321d;border-radius:10px}
+.side-server small{display:block;color:#a99a72;font-size:9px;letter-spacing:1px;margin-bottom:7px}
+.side-server select{padding:8px;border-color:#4b3d20;background:#0b0b0b;font-size:12px}
+.side-nav{display:grid;gap:5px}
+.nav-caption{color:#81775e;font-size:9px;letter-spacing:1.4px;padding:15px 10px 5px}
+.side-link{width:100%;display:flex;align-items:center;gap:12px;text-align:left;background:transparent;color:#c5bdad;padding:11px 12px;border-radius:8px;font-size:13px;font-weight:600}
+.side-link:hover,.side-link.active{background:#2b2413;color:var(--gold2)}
+.side-link.active{box-shadow:inset 3px 0 var(--gold)}
+.side-bottom{margin-top:auto;padding-top:20px}
+.side-logout{width:100%;background:#1b1b1b;border:1px solid #393124;color:#d7c48d}
+.workspace{min-width:0;padding:0 30px 36px;background:radial-gradient(ellipse at top right,#1d190f 0%,#101010 42%,#0b0b0b 100%)}
+.topbar{height:64px;display:flex;align-items:center;justify-content:flex-end;gap:12px;border-bottom:1px solid #29251a;margin-bottom:26px}
+#user{color:#d8c58d;font-size:12px;margin-right:8px}
+.welcome{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+.welcome h1{color:#f4e6bd;font-size:27px}
+.eyebrow{color:var(--gold);font-size:10px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px #0005}
+h2,h3{color:#f0dfb0}
+p{color:#aaa397}
+button,.button{background:linear-gradient(135deg,#e1c16d,#b58d35);color:#171208;border-radius:8px}
+button.secondary{background:#24211a;color:#e8d8ad;border:1px solid #514329}
+button.danger{background:#713438;color:#fff}
+input,select,textarea{background:#0b0b0b;border-color:#393327;color:#f4f0e6}
+label{color:#c9bd9f}
+.item{background:#151515;border-color:#302b20}
+.item small{color:#a69d8c}
+#status{color:var(--gold2)}
+.dashboard-page{background:transparent;border:0;padding:0;margin:0}
+.dashboard-page>h2{font-size:22px;margin-bottom:4px}
+.dash-subtitle{margin-top:0;font-size:13px}
+.stats-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:22px 0}
+.stat-card{background:#141414;border:1px solid #342d1d;border-radius:12px;padding:20px 12px;text-align:center;min-height:94px;display:flex;flex-direction:column;justify-content:center;gap:7px}
+.stat-card strong{font-size:26px;color:var(--gold2)}
+.stat-card span{font-size:9px;letter-spacing:1px;color:#a89d83}
+.feature-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.feature-card{background:#141414;border:1px solid #302a1c;border-radius:12px;padding:20px;text-align:left;color:#eee4ca;display:flex;flex-direction:column;align-items:flex-start;gap:10px;min-height:170px}
+.feature-card:hover{border-color:#a98942;background:#1a1710;transform:translateY(-1px)}
+.feature-icon{font-size:24px;color:var(--gold2)}
+.feature-card b{font-size:14px;color:#f0dfb0}
+.feature-card small{font-size:12px;line-height:1.5;color:#a9a08f;font-weight:400}
+.feature-card em{font-style:normal;color:var(--gold2);font-size:11px;margin-top:auto}
+.tabpage{margin:0 0 18px}
+.tabpage.hidden{display:none!important}
+footer{background:#0a0a0a;color:#746b58}
+@media(max-width:850px){.dashboard-shell{grid-template-columns:205px minmax(0,1fr)}.workspace{padding:0 18px 28px}.stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){.dashboard-shell{display:block}.sidebar{min-height:0;padding:12px;position:relative}.side-brand{padding-bottom:12px}.side-server{margin:10px 0}.side-nav{display:flex;overflow-x:auto;gap:6px;padding-bottom:4px}.nav-caption{display:none}.side-link{width:auto;white-space:nowrap;flex:0 0 auto;padding:9px 11px;font-size:11px}.side-bottom{display:none}.workspace{padding:0 13px 24px}.topbar{height:52px;margin-bottom:18px}.welcome h1{font-size:21px}.feature-grid{grid-template-columns:1fr}.stats-grid{gap:8px}.stat-card{padding:14px 8px;min-height:80px}.stat-card strong{font-size:22px}.stat-card span{font-size:8px}.panel{padding:15px}}
