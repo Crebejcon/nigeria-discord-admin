@@ -249,31 +249,59 @@ const SECTORS = [
   { key: "desenvolvimento", name: "Desenvolvimento Humano", emoji: "👥", description: "Responsável pelo recrutamento, integração, orientação e desenvolvimento dos membros da Nigéria." },
   { key: "operacoes", name: "Operações e Coordenação", emoji: "📋", description: "Coordena as atividades, organiza os setores e acompanha as demandas internas da Nigéria." }
 ];
-const SECTOR_IMAGE = "https://raw.githubusercontent.com/Crebejcon/nigeria-discord-admin/main/public/nigeria-crest.svg";
-function sectorPanelPayload() {
+const SECTOR_IMAGE = "https://flagcdn.com/w1280/ng.png";
+async function getSectorConfig(guild) {
+  const rows = await store.allRecords(guild, "departments");
+  const saved = rows.find(x => x.type === "sector_config");
+  return saved?.config || { roleIds: {} };
+}
+function sectorPanelPayload(config) {
+  const configured = SECTORS.filter(s => config.roleIds?.[s.key]);
+  if (!configured.length) throw new Error("Selecione e salve pelo menos um cargo para os setores no painel administrativo.");
   const embed = new EmbedBuilder()
     .setColor(0x168447)
-    .setTitle("📋 SELECIONE SEU SETOR — NIGÉRIA 🇳🇬")
-    .setDescription("🇳🇬 **SETORES OFICIAIS — NIGÉRIA**\n\nEscolha um dos 4 departamentos disponíveis de acordo com seu interesse. Após a seleção, seu cargo será atribuído automaticamente.\n\n📌 **Escolha com responsabilidade!**\n\n💠 **Departamentos disponíveis**\n\n" + SECTORS.map(s => `${s.emoji} **${s.name}**\n${s.description}`).join("\n\n"))
-    .setThumbnail(SECTOR_IMAGE)
+    .setTitle("🇳🇬 SELECIONE SEU SETOR — NIGÉRIA")
+    .setDescription("🇳🇬 **SETORES OFICIAIS — NIGÉRIA**\\n\\nEscolha o departamento desejado. Seu cargo será atribuído automaticamente após a seleção.\\n\\n" + configured.map(s => `${s.emoji} **${s.name}**\\n${s.description}`).join("\\n\\n"))
     .setImage(SECTOR_IMAGE)
     .setFooter({ text: "NIGÉRIA • CENTRAL DE SETORES" });
   const menu = new StringSelectMenuBuilder()
     .setCustomId("nigeria:sector")
     .setPlaceholder("Selecione uma opção...")
     .setMinValues(1).setMaxValues(1)
-    .addOptions(SECTORS.map(s => ({ label: s.name, value: s.key, description: s.description.slice(0, 100), emoji: s.emoji })));
+    .addOptions(configured.map(s => ({ label: s.name, value: s.key, description: s.description.slice(0, 100), emoji: s.emoji })));
   return { embeds: [embed], components: [new ActionRowBuilder().addComponents(menu)] };
 }
 async function publishSectorPanel(guild, channelId) {
   const channel = await guild.channels.fetch(channelId);
   if (!channel || !channel.isTextBased() || !channel.send) throw new Error("Escolha um canal de texto válido.");
   const botMember = guild.members.me;
-  if (!botMember.permissionsIn(channel).has(["ViewChannel", "SendMessages", "EmbedLinks"])) throw new Error("O bot precisa de Ver canal, Enviar mensagens e Incorporar links nesse canal.");
-  const message = await channel.send(sectorPanelPayload());
+  if (!botMember.permissionsIn(channel).has(["ViewChannel", "SendMessages", "EmbedLinks", "AttachFiles"])) throw new Error("O bot precisa de Ver canal, Enviar mensagens e Incorporar links nesse canal.");
+  const config = await getSectorConfig(guild);
+  const message = await channel.send(sectorPanelPayload(config));
   return { channel: channel.name, messageId: message.id };
 }
 
+app.get("/api/:guildId/sectors/config", requireLogin, requireGuildAdmin, async (req, res) => {
+  try { res.json(await getSectorConfig(req.guild)); } catch (e) { res.status(500).json({ error: e.message }); }
+});
+app.put("/api/:guildId/sectors/config", requireLogin, requireGuildAdmin, async (req, res) => {
+  try {
+    const input = req.body?.roleIds || {};
+    const roleIds = {};
+    for (const sector of SECTORS) {
+      const id = input[sector.key];
+      if (!id) continue;
+      const role = await req.guild.roles.fetch(id).catch(() => null);
+      if (!role || role.managed || role.id === req.guild.id) return res.status(400).json({ error: "Selecione cargos válidos e não gerenciados pelo Discord." });
+      if (!role.editable) return res.status(400).json({ error: `O cargo "${role.name}" está acima ou no mesmo nível do bot. Ajuste a hierarquia de cargos.` });
+      roleIds[sector.key] = role.id;
+    }
+    if (!Object.keys(roleIds).length) return res.status(400).json({ error: "Escolha pelo menos um cargo para os setores." });
+    await store.addRecord(req.guild, "departments", { type: "sector_config", config: { roleIds } }, req.session.user.id);
+    await audit(req.guild, "Configuração de cargos dos setores atualizada");
+    res.json({ ok: true, config: { roleIds } });
+  } catch (e) { res.status(400).json({ error: e.message }); }
+});
 app.post("/api/:guildId/sectors/publish", requireLogin, requireGuildAdmin, async (req, res) => {
   try {
     const result = await publishSectorPanel(req.guild, req.body.channelId);
@@ -281,7 +309,6 @@ app.post("/api/:guildId/sectors/publish", requireLogin, requireGuildAdmin, async
     res.json({ ok: true, ...result });
   } catch (e) { res.status(400).json({ error: e.message }); }
 });
-
 
 async function canReviewRecruitment(interaction, config) {
   if (interaction.memberPermissions?.has(PermissionFlagsBits.Administrator) || interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) return true;
@@ -355,12 +382,12 @@ client.on("interactionCreate", async interaction => {
     try {
       const guild = interaction.guild;
       const member = await guild.members.fetch(interaction.user.id);
+      const config = await getSectorConfig(guild);
       const allRoles = await guild.roles.fetch();
-      const sectorRoles = SECTORS.map(s => ({ sector: s, role: allRoles.find(r => r.name === s.name) }));
-      const missing = sectorRoles.find(x => !x.role);
-      if (missing) throw new Error(`O cargo "${missing.sector.name}" ainda não existe no servidor. Crie-o com esse nome exato e tente novamente.`);
-      const chosen = sectorRoles.find(x => x.sector.key === selected.key).role;
-      if (!chosen.editable) throw new Error(`Não consigo gerenciar o cargo "${chosen.name}". Mova o cargo do bot acima dos cargos dos setores e confira a permissão Gerenciar cargos.`);
+      const sectorRoles = SECTORS.map(s => ({ sector: s, role: config.roleIds?.[s.key] ? allRoles.get(config.roleIds[s.key]) : null })).filter(x => x.role);
+      const chosen = sectorRoles.find(x => x.sector.key === selected.key)?.role;
+      if (!chosen) throw new Error("Este setor ainda não tem cargo configurado. Avise um administrador.");
+      if (!chosen.editable) throw new Error(`Não consigo gerenciar o cargo "${chosen.name}". Mova o cargo do bot acima dele e confira a permissão Gerenciar cargos.`);
       const remove = sectorRoles.map(x => x.role).filter(r => r.id !== chosen.id && member.roles.cache.has(r.id));
       if (remove.length) await member.roles.remove(remove, "Atualização da seleção de setor da Nigéria");
       if (!member.roles.cache.has(chosen.id)) await member.roles.add(chosen, "Seleção de setor da Nigéria");
