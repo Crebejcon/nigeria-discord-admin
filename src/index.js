@@ -369,12 +369,12 @@ function recruitmentModal(config, token, step) {
   const questions = config.questions.slice(start, start + 5);
   const modal = new ModalBuilder()
     .setCustomId("nigeria:recruitment:step:" + step + ":" + token)
-    .setTitle((config.title + " • " + (step + 1) + "/3").slice(0, 45));
+    .setTitle((config.title + " • " + (step + 1) + "/" + Math.ceil(config.questions.length / 5)).slice(0, 45));
   modal.addComponents(...questions.map((q, i) => new ActionRowBuilder().addComponents(
     new TextInputBuilder().setCustomId("q" + (start + i))
       .setLabel(q.label.slice(0, 45))
       .setStyle(q.style === "paragraph" ? 2 : 1)
-      .setRequired(q.required !== false).setMaxLength(1000)
+      .setRequired(q.required !== false).setMinLength(1).setMaxLength(q.style === "paragraph" ? 1000 : 200)
   )));
   return modal;
 }
@@ -554,7 +554,15 @@ async function publishRecruitmentPanel(guild, channelId) {
 async function getRecruitmentConfig(guild) {
   const rows = await store.allRecords(guild, "applications");
   const saved = rows.find(x => x.type === "recruitment_config");
-  return saved?.config || { title:"Recrutamento Nigéria", description:"Responda às perguntas para se candidatar.", image:"", reviewChannelId:"", approvedRoleId:"", reviewerRoleIds:[], questions:[], approvalCriteria:"" };
+  if (!saved?.config) return { title:"Recrutamento Nigéria", description:"Responda às perguntas para se candidatar.", image:"", reviewChannelId:"", approvedRoleId:"", reviewerRoleIds:[], questions:[], approvalCriteria:"" };
+  const original = saved.config.questions || [];
+  const questions = original.filter(q => String(q.label || "").trim().toLocaleLowerCase("pt-BR") !== "nome no discord");
+  if (questions.length !== original.length) {
+    const config = { ...saved.config, questions: questions.map((q,i)=>({ ...q, order:i })) };
+    await store.addRecord(guild,"applications",{type:"recruitment_config",config});
+    return config;
+  }
+  return saved.config;
 }
 app.get("/api/:guildId/recruitment/config", requireLogin, requireGuildAdmin, async (req,res) => {
   try { res.json(await getRecruitmentConfig(req.guild)); } catch(e) { res.status(500).json({error:e.message}); }
