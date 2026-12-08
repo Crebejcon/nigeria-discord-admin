@@ -22,7 +22,7 @@ async function load(){
   $("guildTitle").textContent=d.name;
   $("channelList").innerHTML=channels.map(c=>`<div class="item"><div><b>${c.type===4?"📁":c.type===2?"🔊":"#"} ${escapeHtml(c.name)}</b><br><small>${c.id}</small></div><div class="actions"><button data-rename-channel="${c.id}">Renomear</button><button class="danger" data-delete-channel="${c.id}">Excluir</button></div></div>`).join("");
   $("roleList").innerHTML=roles.map(r=>`<div class="item"><div><b>${escapeHtml(r.name)}</b><br><small>${r.managed?"Cargo gerenciado pelo Discord":`Posição ${r.position}`}</small></div><div class="actions"><button data-rename-role="${r.id}" ${r.managed?"disabled":""}>Renomear</button><button class="danger" data-delete-role="${r.id}" ${r.managed?"disabled":""}>Excluir</button></div></div>`).join("");
-  $("announceChannel").innerHTML=channels.filter(c=>c.type===0||c.type===5).map(c=>`<option value="${c.id}">#${escapeHtml(c.name)}</option>`).join("");
+  $("announceChannel").innerHTML=channels.filter(c=>c.type===0||c.type===5).map(c=>`<option value="${c.id}">#${escapeHtml(c.name)}</option>`).join("");\n  $("sectorChannel").innerHTML=channels.filter(c=>c.type===0||c.type===5).map(c=>`<option value="${c.id}">#${escapeHtml(c.name)}</option>`).join("");
 }
 $("guildSelect").addEventListener("change",async e=>{guildId=e.target.value;try{await load();status("Servidor atualizado.")}catch(x){status(x.message)}});
 $("refresh").onclick=async()=>{try{await load();status("Dados atualizados.")}catch(e){status(e.message)}};
@@ -69,3 +69,5 @@ $("memberSearch").addEventListener("input",e=>{const q=e.target.value.toLowerCas
 async function loadMembers(){const data=await api(`/api/${guildId}/members`);$("memberList").innerHTML=data.map(m=>`<div class="item"><div><b>${escapeHtml(m.displayName)}</b><br><small>@${escapeHtml(m.username)} • ${m.id}${m.bot?" • Bot":""}</small></div></div>`).join("");}
 const oldLoad=load;
 load=async function(){await oldLoad();for(const k of dataAreas)await loadArea(k);try{await loadMembers()}catch(e){status(e.message)}};
+
+$("publishSectors").onclick=async()=>{try{const result=await api(`/api/${guildId}/sectors/publish`,{method:"POST",body:JSON.stringify({channelId:$("sectorChannel").value})});status(`Painel de setores publicado em #${result.channel}.`)}catch(e){status(e.message)}};
