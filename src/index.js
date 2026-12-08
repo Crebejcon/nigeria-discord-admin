@@ -1,5 +1,7 @@
 require("dotenv").config();
 const express = require("express");
+const fs = require("fs");
+const path = require("path");
 const session = require("express-session");
 const {
   Client, GatewayIntentBits, PermissionFlagsBits, ChannelType,
@@ -74,13 +76,16 @@ function checkText(s, max = 1800) {
   return typeof s === "string" && s.trim().length > 0 && s.length <= max;
 }
 
-const NIGERIA_FLAG_GIF = "https://upload.wikimedia.org/wikipedia/commons/9/96/Animated-Flag-Nigeria.gif";
-function flagEmbed() {
-  return new EmbedBuilder().setColor(0x168447).setImage(NIGERIA_FLAG_GIF);
-}
+const NIGERIA_BANNER_PATH = path.join(__dirname, "..", "public", "nigeria-banner.gif");
+const NIGERIA_BANNER_NAME = "nigeria-banner.gif";
+// Keep ordinary bot messages free of decorative images. Only the two main panels attach the banner.
 function withFlag(payload) {
-  const data = typeof payload === "string" ? { content: payload } : { ...payload };
-  return { ...data, embeds: [flagEmbed(), ...(data.embeds || [])] };
+  return typeof payload === "string" ? { content: payload } : { ...payload };
+}
+function requireNigeriaBanner() {
+  if (!fs.existsSync(NIGERIA_BANNER_PATH)) {
+    throw new Error("Arquivo public/nigeria-banner.gif ausente. Adicione o GIF original do painel nessa pasta antes de publicar.");
+  }
 }
 
 app.get("/login", (req, res) => {
@@ -276,7 +281,7 @@ function sectorPanelPayload(config) {
     .setColor(0x168447)
     .setTitle("🇳🇬 CENTRAL DE SETORES")
     .setDescription(description)
-    
+    .setImage(`attachment://${NIGERIA_BANNER_NAME}`)
     .setFooter({ text: "NIGÉRIA • CENTRAL DE SETORES" });
   const menu = new StringSelectMenuBuilder()
     .setCustomId("nigeria:sector")
@@ -289,9 +294,10 @@ async function publishSectorPanel(guild, channelId) {
   const channel = await guild.channels.fetch(channelId);
   if (!channel || !channel.isTextBased() || !channel.send) throw new Error("Escolha um canal de texto válido.");
   const botMember = guild.members.me;
-  if (!botMember.permissionsIn(channel).has(["ViewChannel", "SendMessages", "EmbedLinks"])) throw new Error("O bot precisa de Ver canal, Enviar mensagens e Incorporar links nesse canal.");
+  if (!botMember.permissionsIn(channel).has(["ViewChannel", "SendMessages", "EmbedLinks", "AttachFiles"])) throw new Error("O bot precisa de Ver canal, Enviar mensagens, Incorporar links e Anexar arquivos nesse canal.");
+  requireNigeriaBanner();
   const config = await getSectorConfig(guild);
-  const message = await channel.send(withFlag(sectorPanelPayload(config)));
+  const message = await channel.send({ ...sectorPanelPayload(config), files: [{ attachment: NIGERIA_BANNER_PATH, name: NIGERIA_BANNER_NAME }] });
   return { channel: channel.name, messageId: message.id };
 }
 
@@ -432,12 +438,13 @@ async function publishRecruitmentPanel(guild, channelId) {
   const channel = await guild.channels.fetch(channelId);
   if (!channel || !channel.isTextBased() || !channel.send) throw new Error("Use o comando em um canal de texto válido.");
   const botMember = guild.members.me;
-  if (!botMember.permissionsIn(channel).has(["ViewChannel", "SendMessages", "EmbedLinks"])) {
-    throw new Error("O bot precisa de Ver canal, Enviar mensagens e Incorporar links nesse canal.");
+  if (!botMember.permissionsIn(channel).has(["ViewChannel", "SendMessages", "EmbedLinks", "AttachFiles"])) {
+    throw new Error("O bot precisa de Ver canal, Enviar mensagens, Incorporar links e Anexar arquivos nesse canal.");
   }
-  const embed = new EmbedBuilder().setColor(0x168447).setTitle("🇳🇬 " + c.title).setDescription(c.description).setFooter({ text: "NIGÉRIA • CENTRAL DE RECRUTAMENTO" });
+  requireNigeriaBanner();
+  const embed = new EmbedBuilder().setColor(0x168447).setTitle("🇳🇬 " + c.title).setDescription(c.description).setImage(`attachment://${NIGERIA_BANNER_NAME}`).setFooter({ text: "NIGÉRIA • CENTRAL DE RECRUTAMENTO" });
   const row = new ActionRowBuilder().addComponents({ type: 2, style: 1, label: "📝 Iniciar inscrição", custom_id: "nigeria:recruitment:apply" });
-  const msg = await channel.send(withFlag({ embeds: [embed], components: [row] }));
+  const msg = await channel.send({ embeds: [embed], components: [row], files: [{ attachment: NIGERIA_BANNER_PATH, name: NIGERIA_BANNER_NAME }] });
   await audit(guild, `Central de recrutamento publicada em #${channel.name}`);
   return { channel: channel.name, messageId: msg.id };
 }
