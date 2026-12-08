@@ -529,8 +529,8 @@ client.on("interactionCreate", async interaction => {
     const TextInputBuilder = require("discord.js").TextInputBuilder;
     const modal = new ModalBuilder().setCustomId("nigeria:equipe-bala:apply").setTitle("Candidatura • Equipe Bala");
     modal.addComponents(
-      new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("pvp_experience").setLabel("Informe sua experiência em PvP/P1").setStyle(2).setRequired(true).setMaxLength(1000)),
-      new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("pvp_availability_reason").setLabel("Disponibilidade e por que quer entrar na equipe PvP").setStyle(2).setRequired(true).setMaxLength(1000))
+      new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("pvp_experience").setLabel("Experiência em PvP/P1").setPlaceholder("Informe sua experiência em PvP/P1").setStyle(2).setRequired(true).setMaxLength(1000)),
+      new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("pvp_availability_reason").setLabel("Disponibilidade e motivo").setPlaceholder("Disponibilidade e por que deseja entrar na equipe de PvP").setStyle(2).setRequired(true).setMaxLength(1000))
     );
     return interaction.showModal(modal);
   }
@@ -539,8 +539,8 @@ client.on("interactionCreate", async interaction => {
     const TextInputBuilder = require("discord.js").TextInputBuilder;
     const modal = new ModalBuilder().setCustomId("nigeria:equipe-bala:apply").setTitle("Candidatura • Equipe Bala");
     modal.addComponents(
-      new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("pvp_experience").setLabel("Informe sua experiência em PvP/P1").setStyle(2).setRequired(true).setMaxLength(1000)),
-      new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("pvp_availability_reason").setLabel("Disponibilidade e por que quer entrar na equipe PvP").setStyle(2).setRequired(true).setMaxLength(1000))
+      new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("pvp_experience").setLabel("Experiência em PvP/P1").setPlaceholder("Informe sua experiência em PvP/P1").setStyle(2).setRequired(true).setMaxLength(1000)),
+      new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("pvp_availability_reason").setLabel("Disponibilidade e motivo").setPlaceholder("Disponibilidade e por que deseja entrar na equipe de PvP").setStyle(2).setRequired(true).setMaxLength(1000))
     );
     return interaction.showModal(modal);
   }
