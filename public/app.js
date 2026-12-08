@@ -29,7 +29,12 @@ async function load(){
 $("guildSelect").addEventListener("change",async e=>{guildId=e.target.value;try{await load();status("Servidor atualizado.")}catch(x){status(x.message)}});
 $("refresh").onclick=async()=>{try{await load();status("Dados atualizados.")}catch(e){status(e.message)}};
 $("logout").onclick=async()=>{await api("/logout",{method:"POST"});location.href="/"};
-$("sectionSelect").addEventListener("change",e=>{document.querySelectorAll(".tabpage").forEach(x=>x.classList.toggle("hidden",x.id!==e.target.value))});
+function showSection(id){
+ document.querySelectorAll(".tabpage").forEach(x=>x.classList.toggle("hidden",x.id!==id));
+ document.querySelectorAll("[data-section]").forEach(x=>x.classList.toggle("active",x.dataset.section===id));
+ window.scrollTo({top:0,behavior:"smooth"});
+}
+document.querySelectorAll("[data-section]").forEach(el=>el.addEventListener("click",()=>showSection(el.dataset.section)));
 $("createChannel").onclick=async()=>{try{await api(`/api/${guildId}/channels`,{method:"POST",body:JSON.stringify({name:$("channelName").value,kind:$("channelKind").value})});$("channelName").value="";await load();status("Canal criado.")}catch(e){status(e.message)}};
 $("createRole").onclick=async()=>{try{await api(`/api/${guildId}/roles`,{method:"POST",body:JSON.stringify({name:$("roleName").value})});$("roleName").value="";await load();status("Cargo criado.")}catch(e){status(e.message)}};
 $("sendAnnouncement").onclick=async()=>{try{await api(`/api/${guildId}/announce`,{method:"POST",body:JSON.stringify({channelId:$("announceChannel").value,message:$("announceMessage").value})});$("announceMessage").value="";status("Aviso publicado.")}catch(e){status(e.message)}};
@@ -70,7 +75,7 @@ document.body.addEventListener("click",async e=>{const id=e.target.dataset.remov
 $("memberSearch").addEventListener("input",e=>{const q=e.target.value.toLowerCase();document.querySelectorAll("#memberList .item").forEach(el=>el.classList.toggle("hidden",!el.textContent.toLowerCase().includes(q)))});
 async function loadMembers(){const data=await api(`/api/${guildId}/members`);$("memberList").innerHTML=data.map(m=>`<div class="item"><div><b>${escapeHtml(m.displayName)}</b><br><small>@${escapeHtml(m.username)} • ${m.id}${m.bot?" • Bot":""}</small></div></div>`).join("");}
 const oldLoad=load;
-load=async function(){await oldLoad();for(const k of dataAreas)await loadArea(k);try{await loadMembers();await loadRecruitmentConfig()}catch(e){status(e.message)}};
+load=async function(){await oldLoad();for(const k of dataAreas)await loadArea(k);try{await loadMembers();await loadRecruitmentConfig();refreshDashboardCounts()}catch(e){status(e.message)}};
 
 $("publishSectors").onclick=async()=>{try{const result=await api(`/api/${guildId}/sectors/publish`,{method:"POST",body:JSON.stringify({channelId:$("sectorChannel").value})});status(`Painel de setores publicado em #${result.channel}.`)}catch(e){status(e.message)}};
 
@@ -139,3 +144,12 @@ $("saveSectorRoles").onclick=async()=>{
   status("Cargos dos setores salvos. O comando /setorla usará esta configuração.");
  }catch(e){status(e.message)}
 };
+
+function refreshDashboardCounts(){
+ const put=(id,n)=>{const el=$(id);if(el)el.textContent=String(n)};
+ put("statChannels",channels.length);
+ put("statRoles",roles.length);
+ put("statMembers",document.querySelectorAll("#memberList .item").length);
+ const appItems=document.querySelectorAll("#applicationList .item").length;
+ put("statApplications",appItems);
+}
