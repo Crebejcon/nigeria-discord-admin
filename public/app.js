@@ -48,3 +48,24 @@ $("roleList").addEventListener("click",async e=>{
  }catch(x){status(x.message)}
 });
 init().catch(e=>status(e.message));
+
+const dataAreas=["warnings","departments","applications","actions","logs"];
+const areaLabels={warnings:"Moderação",departments:"Departamentos",applications:"Recrutamento",actions:"Escalações",logs:"Logs"};
+async function loadArea(kind){
+ const data=await api(`/api/${guildId}/data/${kind}`);
+ const target=$(kind==="warnings"?"warningList":kind==="departments"?"departmentList":kind==="applications"?"applicationList":kind==="actions"?"actionList":"logList");
+ target.innerHTML=data.map(r=>{
+  const desc=Object.entries(r).filter(([k,v])=>!["id","kind","createdAt","createdBy","messageId"].includes(k)&&typeof v!=="object").map(([k,v])=>escapeHtml(k)+": "+escapeHtml(v)).join(" • ");
+  return `<div class="item"><div><b>${escapeHtml(r.name||r.member||r.candidate||r.event||areaLabels[kind])}</b><br><small>${desc}<br>${new Date(r.createdAt).toLocaleString("pt-BR")}</small></div>${kind==="logs"?"":`<button class="danger" data-remove="${r.id}" data-kind="${kind}">Excluir</button>`}</div>`;
+ }).join("")||"<p>Nenhum registro ainda.</p>";
+}
+async function addData(kind,data){await api(`/api/${guildId}/data/${kind}`,{method:"POST",body:JSON.stringify(data)});await loadArea(kind);status("Registro salvo no Discord.");}
+$("addWarning").onclick=async()=>{try{await addData("warnings",{member:$("warningMember").value,reason:$("warningReason").value});$("warningMember").value="";$("warningReason").value="";}catch(e){status(e.message)}};
+$("addDepartment").onclick=async()=>{try{await addData("departments",{name:$("deptName").value,leader:$("deptLeader").value});$("deptName").value="";$("deptLeader").value="";}catch(e){status(e.message)}};
+$("addApplication").onclick=async()=>{try{await addData("applications",{candidate:$("appName").value,discord:$("appDiscord").value,status:$("appStatus").value});$("appName").value="";$("appDiscord").value="";}catch(e){status(e.message)}};
+$("addAction").onclick=async()=>{try{await addData("actions",{name:$("actionName").value,date:$("actionDate").value,slots:$("actionSlots").value,equipment:$("actionEquip").value});$("actionName").value="";$("actionDate").value="";$("actionSlots").value="";$("actionEquip").value="";}catch(e){status(e.message)}};
+document.body.addEventListener("click",async e=>{const id=e.target.dataset.remove,kind=e.target.dataset.kind;if(!id||!kind)return;if(!confirm("Excluir este registro?"))return;try{await api(`/api/${guildId}/data/${kind}/${id}`,{method:"DELETE"});await loadArea(kind);status("Registro removido.");}catch(x){status(x.message)}});
+$("memberSearch").addEventListener("input",e=>{const q=e.target.value.toLowerCase();document.querySelectorAll("#memberList .item").forEach(el=>el.classList.toggle("hidden",!el.textContent.toLowerCase().includes(q)))});
+async function loadMembers(){const data=await api(`/api/${guildId}/members`);$("memberList").innerHTML=data.map(m=>`<div class="item"><div><b>${escapeHtml(m.displayName)}</b><br><small>@${escapeHtml(m.username)} • ${m.id}${m.bot?" • Bot":""}</small></div></div>`).join("");}
+const oldLoad=load;
+load=async function(){await oldLoad();for(const k of dataAreas)await loadArea(k);try{await loadMembers()}catch(e){status(e.message)}};
