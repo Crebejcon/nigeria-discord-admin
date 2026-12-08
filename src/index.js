@@ -298,7 +298,7 @@ function sectorPanelPayload(config) {
   if (!configured.length) throw new Error("Selecione e salve pelo menos um cargo para os setores no painel administrativo.");
   const description = [
     "🇳🇬 **SETORES OFICIAIS — NIGÉRIA**",
-    "Escolha abaixo o departamento desejado. O cargo correspondente será atribuído automaticamente.",
+    "Escolha um setor para solicitar sua entrada. A liderança analisará sua solicitação antes da atribuição do cargo.",
     ...configured.map(s => `${s.emoji} **${s.name}**\n${s.description}`)
   ].join("\n\n");
   const embed = new EmbedBuilder()
@@ -309,7 +309,7 @@ function sectorPanelPayload(config) {
     .setFooter({ text: "NIGÉRIA • CENTRAL DE SETORES" });
   const menu = new StringSelectMenuBuilder()
     .setCustomId("nigeria:sector")
-    .setPlaceholder("Selecione uma opção...")
+    .setPlaceholder("Solicitar entrada em um setor...")
     .setMinValues(1).setMaxValues(1)
     .addOptions(...configured.map(s => ({ label: s.name, value: s.key, description: s.description.slice(0, 100), emoji: s.emoji })), { label: "Selecionar equipe bala", value: "equipe_bala", description: "Candidatura para a equipe de PvP e P1", emoji: "🎯" });
   return { embeds: [embed], components: [new ActionRowBuilder().addComponents(menu)] };
@@ -611,24 +611,91 @@ client.on("interactionCreate", async interaction => {
   if (interaction.isStringSelectMenu() && interaction.customId === "nigeria:sector") {
     const selected = SECTORS.find(s => s.key === interaction.values[0]);
     if (!selected || !interaction.guild || !interaction.member) return;
+    const ModalBuilder = require("discord.js").ModalBuilder;
+    const TextInputBuilder = require("discord.js").TextInputBuilder;
+    const modal = new ModalBuilder().setCustomId("nigeria:sector:apply:" + selected.key).setTitle(("Solicitação • " + selected.name).slice(0,45));
+    modal.addComponents(
+      new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("sector_experience").setLabel("Experiência / qualificações").setPlaceholder("Conte sua experiência para este setor").setStyle(2).setRequired(true).setMaxLength(1000)),
+      new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("sector_reason").setLabel("Disponibilidade e motivo").setPlaceholder("Por que deseja entrar e qual sua disponibilidade?").setStyle(2).setRequired(true).setMaxLength(1000))
+    );
+    return interaction.showModal(modal);
+  }
+  if (interaction.isModalSubmit() && interaction.customId.startsWith("nigeria:sector:apply:")) {
     await interaction.deferReply({ ephemeral: true });
     try {
       const guild = interaction.guild;
+      const selected = SECTORS.find(s => s.key === interaction.customId.split(":").pop());
+      if (!selected) throw new Error("Setor inválido.");
       const member = await guild.members.fetch(interaction.user.id);
       const config = await getSectorConfig(guild);
-      const allRoles = await guild.roles.fetch();
-      const sectorRoles = SECTORS.map(s => ({ sector: s, role: config.roleIds?.[s.key] ? allRoles.get(config.roleIds[s.key]) : null })).filter(x => x.role);
-      const chosen = sectorRoles.find(x => x.sector.key === selected.key)?.role;
-      if (!chosen) throw new Error("Este setor ainda não tem cargo configurado. Avise um administrador.");
-      if (!chosen.editable) throw new Error(`Não consigo gerenciar o cargo "${chosen.name}". Mova o cargo do bot acima dele e confira a permissão Gerenciar cargos.`);
-      const remove = sectorRoles.map(x => x.role).filter(r => r.id !== chosen.id && member.roles.cache.has(r.id));
-      if (remove.length) await member.roles.remove(remove, "Atualização da seleção de setor da Nigéria");
-      if (!member.roles.cache.has(chosen.id)) await member.roles.add(chosen, "Seleção de setor da Nigéria");
-      await interaction.editReply(withFlag(`✅ Você agora faz parte de **${selected.name}**. Seu cargo foi atualizado automaticamente.`));
-      await audit(guild, `<@${member.id}> selecionou o setor ${selected.name}`);
-    } catch (e) {
-      await interaction.editReply(withFlag(`❌ ${e.message}`));
-    }
+      const role = config.roleIds?.[selected.key] ? await guild.roles.fetch(config.roleIds[selected.key]).catch(() => null) : null;
+      if (!role) throw new Error("Este setor ainda não tem cargo configurado. Avise um administrador.");
+      if (!role.editable) throw new Error("O cargo do setor está acima do cargo do bot. Ajuste a hierarquia.");
+      await guild.channels.fetch();
+      const topic = "nigeria:sector:" + selected.key + ":" + member.id;
+      const existing = guild.channels.cache.find(ch => ch.type === ChannelType.GuildText && ch.topic === topic);
+      if (existing) return interaction.editReply(withFlag("Você já tem uma solicitação pendente neste setor: " + existing.toString()));
+      const source = interaction.channel;
+      const staffRoleIds = new Set(
+        [...(source?.permissionOverwrites?.cache?.values?.() || [])]
+          .filter(o => o.type === 0 && o.id !== guild.roles.everyone.id && o.id !== client.user.id && o.allow.has(PermissionFlagsBits.ViewChannel))
+          .map(o => o.id)
+      );
+      guild.roles.cache.filter(r => r.id !== guild.roles.everyone.id && (r.permissions.has(PermissionFlagsBits.Administrator) || r.permissions.has(PermissionFlagsBits.ManageChannels))).forEach(r => staffRoleIds.add(r.id));
+      const safeName = interaction.user.username.toLowerCase().replace(/[^a-z0-9-]/g,"-").replace(/-+/g,"-").slice(0,18) || "membro";
+      const overwrites = [
+        { id: guild.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] },
+        { id: member.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] },
+        ...[...staffRoleIds].map(id => ({ id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory] })),
+        { id: client.user.id, allow: [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages, PermissionFlagsBits.ReadMessageHistory, PermissionFlagsBits.EmbedLinks, PermissionFlagsBits.ManageChannels] }
+      ];
+      const ticket = await guild.channels.create({ name: "setor-" + selected.key + "-" + safeName, type: ChannelType.GuildText, parent: source?.parentId || undefined, topic, permissionOverwrites: overwrites, reason: "Solicitação de entrada no setor " + selected.name });
+      const answers = [
+        { name: "Experiência / qualificações", value: interaction.fields.getTextInputValue("sector_experience").slice(0,1024) },
+        { name: "Disponibilidade e motivo", value: interaction.fields.getTextInputValue("sector_reason").slice(0,1024) }
+      ];
+      const record = await store.addRecord(guild, "departments", { type:"sector_request", candidate: member.user.username, discord: member.id, sectorKey:selected.key, sectorName:selected.name, status:"Pendente", ticketId:ticket.id, answers }, member.id);
+      const embed = new EmbedBuilder().setColor(0xc7a64b).setTitle("📨 SOLICITAÇÃO DE SETOR — " + selected.name.toUpperCase()).setDescription("Solicitante: " + member.toString() + "\nStatus: **Pendente de aprovação da liderança**").addFields(answers).setFooter({ text:"ID: " + record.id });
+      const row = new ActionRowBuilder().addComponents(
+        new ButtonBuilder().setCustomId("nigeria:sector:decision:approve:" + record.id).setStyle(ButtonStyle.Success).setLabel("Aprovar solicitação"),
+        new ButtonBuilder().setCustomId("nigeria:sector:decision:reject:" + record.id).setStyle(ButtonStyle.Danger).setLabel("Reprovar solicitação")
+      );
+      await ticket.send({ content: member.toString(), embeds:[embed], components:[row], allowedMentions:{ users:[member.id] } });
+      await audit(guild, member.user.username + " solicitou entrada em " + selected.name);
+      return interaction.editReply(withFlag("✅ Solicitação enviada! A liderança vai analisar suas respostas. Acompanhe pelo canal privado: " + ticket.toString()));
+    } catch(e) { return interaction.editReply(withFlag("❌ Não foi possível enviar sua solicitação: " + e.message)); }
+  }
+  if (interaction.isButton() && interaction.customId.startsWith("nigeria:sector:decision:")) {
+    const parts = interaction.customId.split(":");
+    const action = parts[3], id = parts.slice(4).join(":");
+    const canApprove = interaction.memberPermissions?.has(PermissionFlagsBits.Administrator) ||
+      interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild) ||
+      interaction.memberPermissions?.has(PermissionFlagsBits.ManageChannels);
+    if (!canApprove) return interaction.reply(withFlag({content:"⛔ Somente a liderança autorizada pode analisar solicitações.",ephemeral:true}));
+    await interaction.deferReply({ephemeral:true});
+    try {
+      const rows = await store.allRecords(interaction.guild,"departments");
+      const rec = rows.find(x => x.id === id && x.type === "sector_request");
+      if (!rec || rec.status !== "Pendente") throw new Error("Solicitação não encontrada ou já analisada.");
+      if (action === "approve") {
+        const sector = SECTORS.find(s => s.key === rec.sectorKey);
+        const role = sector && rec.sectorKey && (await getSectorConfig(interaction.guild)).roleIds?.[rec.sectorKey]
+          ? await interaction.guild.roles.fetch((await getSectorConfig(interaction.guild)).roleIds[rec.sectorKey]).catch(()=>null) : null;
+        if (!role?.editable) throw new Error("Cargo do setor indisponível ou acima do cargo do bot.");
+        const member = await interaction.guild.members.fetch(rec.discord);
+        const config = await getSectorConfig(interaction.guild);
+        const otherRoles = SECTORS.filter(s=>s.key!==rec.sectorKey && config.roleIds?.[s.key]).map(s=>config.roleIds[s.key]).filter(rid=>member.roles.cache.has(rid));
+        if (otherRoles.length) await member.roles.remove(otherRoles,"Aprovação de novo setor da Nigéria");
+        if (!member.roles.cache.has(role.id)) await member.roles.add(role,"Solicitação de setor aprovada pela liderança");
+      } else if (action !== "reject") throw new Error("Ação inválida.");
+      await store.addRecord(interaction.guild,"departments",{type:"sector_decision",requestId:id,status:action==="approve"?"Aprovado":"Reprovado",reviewer:interaction.user.id,sectorKey:rec.sectorKey});
+      await interaction.message.edit({components:[]});
+      await interaction.channel.setTopic("nigeria:sector:" + rec.sectorKey + ":" + rec.discord + ":" + (action==="approve"?"aprovado":"reprovado")).catch(()=>{});
+      const applicant = await interaction.guild.members.fetch(rec.discord).catch(()=>null);
+      if (applicant) await applicant.send(action==="approve" ? "✅ Sua solicitação para **"+rec.sectorName+"** foi aprovada. Seu cargo foi atualizado." : "❌ Sua solicitação para **"+rec.sectorName+"** foi reprovada pela liderança.").catch(()=>{});
+      await audit(interaction.guild, "Solicitação de " + rec.sectorName + " " + (action==="approve"?"aprovada":"reprovada") + " por " + interaction.user.username);
+      return interaction.editReply(withFlag(action==="approve"?"✅ Solicitação aprovada e cargo atribuído.":"Solicitação reprovada."));
+    } catch(e) { return interaction.editReply(withFlag("❌ " + e.message)); }
   }
   } catch (error) {
     console.error("[interactionCreate] Falha ao processar interação:", interaction.customId || interaction.commandName || interaction.type, error);
