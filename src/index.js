@@ -487,6 +487,13 @@ client.on("interactionCreate", async interaction => {
     } catch(e) { return interaction.editReply(withFlag("❌ "+e.message)); }
   }
 
+  if (interaction.isChatInputCommand() && interaction.commandName === "equipebala") {
+    if (!interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) return interaction.reply(withFlag({ content: "⛔ Este comando é exclusivo para administradores.", ephemeral: true }));
+    try {
+      await publishTeamBalaPanel(interaction.guild, interaction.channelId);
+      return interaction.reply(withFlag({ content: `✅ Painel da Equipe Bala publicado em <#${interaction.channelId}>.`, ephemeral: true }));
+    } catch (e) { return interaction.reply(withFlag({ content: `❌ Não consegui publicar: ${e.message}`, ephemeral: true })); }
+  }
   if (interaction.isChatInputCommand() && interaction.commandName === "recrutamento") {
     if (!interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
       return interaction.reply(withFlag({ content: "⛔ Este comando é exclusivo para administradores.", ephemeral: true }));
@@ -508,6 +515,16 @@ client.on("interactionCreate", async interaction => {
     } catch (e) {
       return interaction.reply(withFlag({ content: `❌ Não consegui publicar: ${e.message}`, ephemeral: true }));
     }
+  }
+  if (interaction.isButton() && interaction.customId === "nigeria:equipe-bala:start") {
+    const ModalBuilder = require("discord.js").ModalBuilder;
+    const TextInputBuilder = require("discord.js").TextInputBuilder;
+    const modal = new ModalBuilder().setCustomId("nigeria:equipe-bala:apply").setTitle("Candidatura • Equipe Bala");
+    modal.addComponents(
+      new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("pvp_experience").setLabel("Informe sua experiência em PvP/P1").setStyle(2).setRequired(true).setMaxLength(1000)),
+      new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId("pvp_availability_reason").setLabel("Disponibilidade e por que quer entrar na equipe PvP").setStyle(2).setRequired(true).setMaxLength(1000))
+    );
+    return interaction.showModal(modal);
   }
   if (interaction.isStringSelectMenu() && interaction.customId === "nigeria:sector" && interaction.values[0] === "equipe_bala") {
     const ModalBuilder = require("discord.js").ModalBuilder;
@@ -579,6 +596,22 @@ client.on("interactionCreate", async interaction => {
 
 
 const MAX_RECRUITMENT_QUESTIONS = 15;
+async function publishTeamBalaPanel(guild, channelId) {
+  const channel = await guild.channels.fetch(channelId);
+  if (!channel?.isTextBased() || !channel.send) throw new Error("Canal inválido para publicar o painel.");
+  const gifPath = path.join(__dirname, "..", "public", "equipe-bala.gif");
+  if (!fs.existsSync(gifPath)) throw new Error("Envie public/equipe-bala.gif ao GitHub antes de publicar.");
+  const embed = new EmbedBuilder()
+    .setColor(0xc7a64b)
+    .setTitle("🎯 RECRUTAMENTO — EQUIPE BALA")
+    .setDescription("Está interessado em fazer parte da **Equipe Bala da Nigéria**?\n\nEstamos recrutando jogadores para **PvP e P1**.\n\nClique no botão abaixo para iniciar sua candidatura e responder às duas perguntas. A liderança analisará suas respostas.")
+    .setImage("attachment://equipe-bala.gif")
+    .setFooter({ text: "NIGÉRIA • RECRUTAMENTO EQUIPE BALA" });
+  const row = new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId("nigeria:equipe-bala:start").setStyle(ButtonStyle.Success).setLabel("Candidatar-se à Equipe Bala").setEmoji("🎯"));
+  await channel.send({ embeds: [embed], components: [row], files: [{ attachment: gifPath, name: "equipe-bala.gif" }] });
+  await audit(guild, "Painel de recrutamento da Equipe Bala publicado em #" + channel.name);
+  return channel;
+}
 async function publishRecruitmentPanel(guild, channelId) {
   const c = await getRecruitmentConfig(guild);
   if (!c.questions?.length) throw new Error("Configure e salve as perguntas no painel antes de publicar.");
@@ -648,14 +681,19 @@ client.once("ready", async () => {
       .setName("recrutamento")
       .setDescription("Publica o painel de recrutamento personalizado da Nigéria")
       .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
+      .setDMPermission(false),
+    new SlashCommandBuilder()
+      .setName("equipebala")
+      .setDescription("Publica o painel de candidatura da Equipe Bala (PvP e P1)")
+      .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
       .setDMPermission(false)
   ];
   for (const guild of client.guilds.cache.values()) {
     try {
       const existing = await client.application.commands.fetch({ guildId: guild.id });
-      const keep = existing.filter(c => !["setorla", "recrutamento"].includes(c.name)).map(c => c.toJSON());
+      const keep = existing.filter(c => !["setorla", "recrutamento", "equipebala"].includes(c.name)).map(c => c.toJSON());
       await client.application.commands.set([...keep, ...commands], guild.id);
-      console.log(`Comandos /setorla e /recrutamento registrados em ${guild.name}`);
+      console.log(`Comandos /setorla, /recrutamento e /equipebala registrados em ${guild.name}`);
     } catch (e) { console.error(`Falha ao registrar /setorla em ${guild.id}:`, e.message); }
   }
 });
