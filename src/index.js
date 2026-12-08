@@ -668,15 +668,20 @@ client.on("interactionCreate", async interaction => {
   if (interaction.isButton() && interaction.customId.startsWith("nigeria:sector:decision:")) {
     const parts = interaction.customId.split(":");
     const action = parts[3], id = parts.slice(4).join(":");
+    const ticketStaffRoleIds = [...(interaction.channel?.permissionOverwrites?.cache?.values?.() || [])]
+      .filter(o => o.type === 0 && o.id !== interaction.guild.roles.everyone.id && o.id !== client.user.id && o.allow.has(PermissionFlagsBits.ViewChannel))
+      .map(o => o.id);
     const canApprove = interaction.memberPermissions?.has(PermissionFlagsBits.Administrator) ||
       interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild) ||
-      interaction.memberPermissions?.has(PermissionFlagsBits.ManageChannels);
+      interaction.memberPermissions?.has(PermissionFlagsBits.ManageChannels) ||
+      ticketStaffRoleIds.some(roleId => interaction.member?.roles?.cache?.has(roleId));
     if (!canApprove) return interaction.reply(withFlag({content:"⛔ Somente a liderança autorizada pode analisar solicitações.",ephemeral:true}));
     await interaction.deferReply({ephemeral:true});
     try {
       const rows = await store.allRecords(interaction.guild,"departments");
       const rec = rows.find(x => x.id === id && x.type === "sector_request");
-      if (!rec || rec.status !== "Pendente") throw new Error("Solicitação não encontrada ou já analisada.");
+      const alreadyDecided = rows.some(x => x.type === "sector_decision" && x.requestId === id);
+      if (!rec || rec.status !== "Pendente" || alreadyDecided) throw new Error("Solicitação não encontrada ou já analisada.");
       if (action === "approve") {
         const sector = SECTORS.find(s => s.key === rec.sectorKey);
         const role = sector && rec.sectorKey && (await getSectorConfig(interaction.guild)).roleIds?.[rec.sectorKey]
