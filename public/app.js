@@ -22,7 +22,8 @@ async function load(){
   $("guildTitle").textContent=d.name;
   $("channelList").innerHTML=channels.map(c=>`<div class="item"><div><b>${c.type===4?"📁":c.type===2?"🔊":"#"} ${escapeHtml(c.name)}</b><br><small>${c.id}</small></div><div class="actions"><button data-rename-channel="${c.id}">Renomear</button><button class="danger" data-delete-channel="${c.id}">Excluir</button></div></div>`).join("");
   $("roleList").innerHTML=roles.map(r=>`<div class="item"><div><b>${escapeHtml(r.name)}</b><br><small>${r.managed?"Cargo gerenciado pelo Discord":`Posição ${r.position}`}</small></div><div class="actions"><button data-rename-role="${r.id}" ${r.managed?"disabled":""}>Renomear</button><button class="danger" data-delete-role="${r.id}" ${r.managed?"disabled":""}>Excluir</button></div></div>`).join("");
-  $("announceChannel").innerHTML=channels.filter(c=>c.type===0||c.type===5).map(c=>`<option value="${c.id}">#${escapeHtml(c.name)}</option>`).join("");\n  $("sectorChannel").innerHTML=channels.filter(c=>c.type===0||c.type===5).map(c=>`<option value="${c.id}">#${escapeHtml(c.name)}</option>`).join("");
+  $("announceChannel").innerHTML=channels.filter(c=>c.type===0||c.type===5).map(c=>`<option value="${c.id}">#${escapeHtml(c.name)}</option>`).join("");
+  $("sectorChannel").innerHTML=channels.filter(c=>c.type===0||c.type===5).map(c=>`<option value="${c.id}">#${escapeHtml(c.name)}</option>`).join("");
 }
 $("guildSelect").addEventListener("change",async e=>{guildId=e.target.value;try{await load();status("Servidor atualizado.")}catch(x){status(x.message)}});
 $("refresh").onclick=async()=>{try{await load();status("Dados atualizados.")}catch(e){status(e.message)}};
